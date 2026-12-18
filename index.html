@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室</title>
+  <title>旻軒的英文單字練習室 v1.0.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -23,6 +23,7 @@
         </div>
       </div>
       <div class="top-actions">
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.0.2</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
@@ -48,6 +49,7 @@
         <h2 class="panel-title">1. 選擇模式</h2>
         <div class="seg-row">
           <button type="button" class="seg-btn is-active" id="modeChallenge" data-mode="challenge">⚔️ 闖關挑戰</button>
+          <button type="button" class="seg-btn" id="modeDaily" data-mode="daily">📅 每日挑戰</button>
           <button type="button" class="seg-btn" id="modeEndless" data-mode="endless">♾️ 無盡練習</button>
         </div>
         <div class="field-row" id="roundSizeRow">
@@ -57,6 +59,20 @@
             <option value="20">20 題</option>
             <option value="30">30 題</option>
           </select>
+        </div>
+        <div class="daily-box hidden" id="dailyRow">
+          <div class="daily-head">
+            <strong id="dailyDateLabel">📅 今日挑戰</strong>
+            <span class="note">固定 15 題，同一天所有玩家題目完全相同！</span>
+          </div>
+          <div class="field-row">
+            <label for="dailyStage">每日考題範圍</label>
+            <select id="dailyStage" class="input">
+              <option value="ALL">全字庫（國中＋高中 3,000 字）</option>
+              <option value="jh">國中會考（1,200 字）</option>
+              <option value="hs">高中學測（1,800 字）</option>
+            </select>
+          </div>
         </div>
 
         <h2 class="panel-title">2. 選擇難度</h2>
@@ -78,34 +94,47 @@
           </button>
         </div>
 
-        <h2 class="panel-title">3. 選擇字彙範圍（可複選）</h2>
-        <div class="level-grid" id="levelGrid"></div>
+        <div id="scopeSection">
+          <h2 class="panel-title">3. 選擇字彙範圍（可複選）</h2>
+          <div id="levelGroups" class="level-groups"></div>
 
-        <details class="adv" id="advDetails">
-          <summary>進階篩選：主題、詞性、題目來源</summary>
-          <div class="adv-body">
-            <div class="adv-block">
-              <div class="adv-label">主題（不選＝全部）</div>
-              <div class="chip-row" id="topicChips"></div>
+          <details class="adv" id="advDetails">
+            <summary>進階篩選：主題、詞性、題目來源</summary>
+            <div class="adv-body">
+              <div class="adv-block">
+                <div class="adv-label">主題（不選＝全部）</div>
+                <div class="chip-row" id="topicChips"></div>
+              </div>
+              <div class="adv-block">
+                <div class="adv-label">詞性（不選＝全部）</div>
+                <div class="chip-row" id="posChips"></div>
+              </div>
+              <div class="adv-block">
+                <label class="adv-label" for="sourceSelect">題目來源</label>
+                <select id="sourceSelect" class="input">
+                  <option value="filter">依上方分級／主題／詞性</option>
+                  <option value="picked">只練「字彙庫」已勾選的單字</option>
+                  <option value="wrong">只練錯題本</option>
+                </select>
+              </div>
             </div>
-            <div class="adv-block">
-              <div class="adv-label">詞性（不選＝全部）</div>
-              <div class="chip-row" id="posChips"></div>
-            </div>
-            <div class="adv-block">
-              <label class="adv-label" for="sourceSelect">題目來源</label>
-              <select id="sourceSelect" class="input">
-                <option value="filter">依上方分級／主題／詞性</option>
-                <option value="picked">只練「字彙庫」已勾選的單字</option>
-                <option value="wrong">只練錯題本</option>
-              </select>
-            </div>
-          </div>
-        </details>
+          </details>
+        </div>
+
+        <div class="audio-opts">
+          <label class="check"><input type="checkbox" id="autoSpeakOnLoad" /> 出題自動朗讀（聽力練習）</label>
+          <label class="check"><input type="checkbox" id="autoSpeak" /> 答完自動朗讀</label>
+          <label class="check">
+            朗讀語速
+            <select id="speechRate" class="input input-sm">
+              <option value="0.9">正常 (0.9x)</option>
+              <option value="0.7">慢速 (0.7x)</option>
+            </select>
+          </label>
+        </div>
 
         <div class="setup-footer">
           <div class="match-box">符合題庫：<strong id="matchCount">0</strong> 字</div>
-          <label class="check"><input type="checkbox" id="autoSpeak" /> 答完自動朗讀</label>
           <button type="button" class="btn btn-primary btn-big" id="btnStart">▶ START</button>
         </div>
         <p class="setup-hint" id="startHint"></p>
@@ -120,6 +149,7 @@
             <span id="hudProgressText">第 1 / 10 題</span>
             <div class="bar"><div class="bar-fill" id="hudProgressFill"></div></div>
           </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSpeedToggle" title="切換朗讀語速">0.9x</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnQuit">結束</button>
         </div>
 
@@ -134,7 +164,7 @@
           <div class="q-len" id="qLen">共 5 個字母</div>
           <div class="tiles" id="tiles" aria-label="字母格"></div>
           <form id="answerForm" autocomplete="off">
-            <input type="text" id="answerInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="輸入完整單字，Enter 送出" />
+            <input type="text" id="answerInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字作答（或按 / 聚焦），Enter 送出" />
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btnSubmit">送出 <kbd>Enter</kbd></button>
               <button type="button" class="btn btn-secondary" id="btnHint">💡 提示 <kbd>Alt+H</kbd></button>
@@ -197,7 +227,7 @@
           <button type="button" class="btn btn-primary btn-sm" id="btnPracticePicked">▶ 練習勾選的單字</button>
         </div>
         <div class="list-bar">
-          <input type="text" id="listName" class="input input-sm" placeholder="清單名稱，例如：國一第一次段考" maxlength="30" />
+          <input type="text" id="listName" class="input input-sm" placeholder="清單名稱，例如：高一第一次段考" maxlength="30" />
           <button type="button" class="btn btn-secondary btn-sm" id="btnSaveList">儲存為清單</button>
           <select id="savedListSelect" class="input input-sm"><option value="">（選擇已存清單）</option></select>
           <button type="button" class="btn btn-secondary btn-sm" id="btnLoadList">載入</button>
@@ -247,6 +277,13 @@
       <section class="panel">
         <h2 class="panel-title">🏆 排行榜 <span class="note" id="boardMode"></span></h2>
         <div class="filters">
+          <select id="boardStage" class="input">
+            <option value="ALL">全部學制／模式</option>
+            <option value="daily">📅 每日挑戰</option>
+            <option value="jh">國中會考</option>
+            <option value="hs">高中學測</option>
+            <option value="mixed">混合／自訂</option>
+          </select>
           <select id="boardDiff" class="input">
             <option value="ALL">全部難度</option>
             <option value="easy">簡單</option>
@@ -264,7 +301,19 @@
       </section>
     </main>
 
-    <footer class="foot">旻軒的英文單字練習室 ・ 快捷鍵：Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.0.2 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
+  </div>
+
+  <!-- 版本與更新日誌 -->
+  <div class="modal-backdrop hidden" id="changelogModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>📋 版本資訊與更新日誌</h2>
+        <button type="button" class="btn btn-icon" id="btnCloseChangelog" aria-label="關閉">✕</button>
+      </div>
+      <div class="changelog-stats" id="changelogStats"></div>
+      <div class="changelog-list" id="changelogList"></div>
+    </div>
   </div>
 
   <!-- 管理者登入 -->
@@ -337,6 +386,9 @@
   <script defer src="data/jh1.js"></script>
   <script defer src="data/jh2.js"></script>
   <script defer src="data/jh3.js"></script>
+  <script defer src="data/hs1.js"></script>
+  <script defer src="data/hs2.js"></script>
+  <script defer src="data/hs3.js"></script>
   <script defer src="data/synonyms.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="leaderboard.js"></script>

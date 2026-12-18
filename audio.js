@@ -1,10 +1,20 @@
-/* 8-bit 音效 (Web Audio)、語音朗讀 (Web Speech)、粒子特效 (Canvas) */
+/* 8-bit 音效 (Web Audio)、高穩定語音朗讀 (Web Speech)、粒子特效 (Canvas) */
 (function () {
   "use strict";
 
   var ctx = null;
   var muted = false;
-  try { muted = localStorage.getItem("minxuan_vocab_arcade_v1_muted") === "1"; } catch (e) {}
+  var speechRate = 0.9;
+  var cachedVoices = [];
+  var activeUtterance = null;
+  var speakTimer = null;
+  var speakSeq = 0;
+
+  try {
+    muted = localStorage.getItem("minxuan_vocab_arcade_v1_muted") === "1";
+    var savedRate = parseFloat(localStorage.getItem("minxuan_vocab_arcade_v1_rate"));
+    if (savedRate === 0.7 || savedRate === 0.9 || savedRate === 1.0) speechRate = savedRate;
+  } catch (e) {}
 
   function ensureCtx() {
     if (muted) return null;
@@ -13,37 +23,138 @@
       if (!AC) return null;
       try { ctx = new AC(); } catch (e) { return null; }
     }
-    if (ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} }
     return ctx;
+  }
+
+  function scheduleTone(c, freq, start, dur, type, vol, slideTo) {
+    try {
+      var t0 = c.currentTime + start;
+      var osc = c.createOscillator();
+      var gain = c.createGain();
+      osc.type = type || "square";
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) osc.frequency.linearRampToValueAtTime(slideTo, t0 + dur);
+      var v = vol == null ? 0.08 : vol;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(v, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch (e) {}
   }
 
   function tone(freq, start, dur, type, vol, slideTo) {
     var c = ensureCtx();
     if (!c) return;
-    var t0 = c.currentTime + start;
-    var osc = c.createOscillator();
-    var gain = c.createGain();
-    osc.type = type || "square";
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo) osc.frequency.linearRampToValueAtTime(slideTo, t0 + dur);
-    var v = vol == null ? 0.08 : vol;
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(v, t0 + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain);
-    gain.connect(c.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.02);
+    if (c.state === "suspended") {
+      try {
+        var p = c.resume();
+        if (p && typeof p.then === "function") {
+          p.then(function () { scheduleTone(c, freq, start, dur, type, vol, slideTo); }).catch(function () {});
+        } else {
+          scheduleTone(c, freq, start, dur, type, vol, slideTo);
+        }
+      } catch (e) {}
+      return;
+    }
+    scheduleTone(c, freq, start, dur, type, vol, slideTo);
+  }
+
+  // ---------- Web Speech API 高穩定度朗讀 ----------
+  function refreshVoices() {
+    if (!window.speechSynthesis) return;
+    try {
+      var list = window.speechSynthesis.getVoices();
+      if (list && list.length) cachedVoices = list.slice();
+    } catch (e) {}
+  }
+
+  function pickVoice() {
+    refreshVoices();
+    var voices = cachedVoices;
+    if (!voices.length) return null;
+    var i;
+    // 1. 優先選本機離線也穩定的 en-US 語音（避免雲端語音偶發逾時無聲）
+    for (i = 0; i < voices.length; i++) {
+      if (voices[i].localService && /^en[-_]US/i.test(voices[i].lang)) return voices[i];
+    }
+    // 2. 本機其他英文語音
+    for (i = 0; i < voices.length; i++) {
+      if (voices[i].localService && /^en/i.test(voices[i].lang)) return voices[i];
+    }
+    // 3. 任一 en-US 語音
+    for (i = 0; i < voices.length; i++) {
+      if (/^en[-_]US/i.test(voices[i].lang)) return voices[i];
+    }
+    // 4. 任一英文語音
+    for (i = 0; i < voices.length; i++) {
+      if (/^en/i.test(voices[i].lang)) return voices[i];
+    }
+    return null;
+  }
+
+  if (window.speechSynthesis) {
+    refreshVoices();
+    try {
+      if (typeof window.speechSynthesis.addEventListener === "function") {
+        window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+    } catch (e) {}
+  }
+
+  function doSpeak(text, rate, useVoice, seq) {
+    if (muted || seq !== speakSeq || !window.speechSynthesis) return;
+    try {
+      var synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
+      var u = new SpeechSynthesisUtterance(String(text));
+      u.lang = "en-US";
+      u.rate = rate || speechRate;
+      u.volume = 1;
+      var chosen = useVoice ? pickVoice() : null;
+      if (chosen) u.voice = chosen;
+      // 保留參考避免 Chromium GC 過早回收導致中斷無聲
+      activeUtterance = u;
+      u.onend = function () { if (activeUtterance === u) activeUtterance = null; };
+      u.onerror = function () {
+        if (activeUtterance === u) activeUtterance = null;
+        // 若指定語音失敗（例如線上語音斷線），改用系統預設 en-US 自動重試一次
+        if (chosen && seq === speakSeq) {
+          setTimeout(function () { doSpeak(text, rate, false, seq); }, 50);
+        }
+      };
+      synth.speak(u);
+    } catch (e) {}
   }
 
   var ArcadeAudio = {
     setMuted: function (m) {
       muted = !!m;
       try { localStorage.setItem("minxuan_vocab_arcade_v1_muted", muted ? "1" : "0"); } catch (e) {}
-      if (muted && window.speechSynthesis) window.speechSynthesis.cancel();
+      if (muted && window.speechSynthesis) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
     },
     isMuted: function () { return muted; },
-    unlock: function () { ensureCtx(); },
+    setSpeechRate: function (r) {
+      var n = parseFloat(r);
+      if (n >= 0.5 && n <= 1.2) {
+        speechRate = n;
+        try { localStorage.setItem("minxuan_vocab_arcade_v1_rate", String(n)); } catch (e) {}
+      }
+    },
+    getSpeechRate: function () { return speechRate; },
+    unlock: function () {
+      var c = ensureCtx();
+      if (c && c.state === "suspended") {
+        try { c.resume().catch(function () {}); } catch (e) {}
+      }
+      refreshVoices();
+    },
     playKey: function () { tone(520 + Math.random() * 60, 0, 0.03, "square", 0.03); },
     playCorrect: function (combo) {
       var up = Math.min(Math.max(combo || 0, 0), 10) * 40;
@@ -80,25 +191,24 @@
     playAdminUnlock: function () {
       [392, 523, 659, 784, 988, 1175].forEach(function (f, i) { tone(f, i * 0.07, 0.12, "sawtooth", 0.06); });
     },
-    speak: function (text) {
+    speak: function (text, rateOverride) {
       if (muted || !window.speechSynthesis || !text) return;
+      speakSeq++;
+      var seq = speakSeq;
+      if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
       try {
-        window.speechSynthesis.cancel();
-        var u = new SpeechSynthesisUtterance(String(text));
-        u.lang = "en-US";
-        u.rate = 0.9;
-        var voices = window.speechSynthesis.getVoices() || [];
-        var v = null;
-        for (var i = 0; i < voices.length; i++) {
-          if (/^en[-_]US/i.test(voices[i].lang)) { v = voices[i]; break; }
+        var synth = window.speechSynthesis;
+        var needsCancel = synth.speaking || synth.pending;
+        if (needsCancel) {
+          synth.cancel();
+          // Chromium 同 tick cancel()+speak() 常無聲，延遲 60ms 徹底避開此 bug
+          speakTimer = setTimeout(function () {
+            speakTimer = null;
+            doSpeak(text, rateOverride || speechRate, true, seq);
+          }, 60);
+        } else {
+          doSpeak(text, rateOverride || speechRate, true, seq);
         }
-        if (!v) {
-          for (var j = 0; j < voices.length; j++) {
-            if (/^en/i.test(voices[j].lang)) { v = voices[j]; break; }
-          }
-        }
-        if (v) u.voice = v;
-        window.speechSynthesis.speak(u);
       } catch (e) {}
     }
   };
@@ -171,5 +281,4 @@
 
   window.ArcadeAudio = ArcadeAudio;
   window.ArcadeFX = ArcadeFX;
-  if (window.speechSynthesis) { try { window.speechSynthesis.getVoices(); } catch (e) {} }
 })();

@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 - 遊戲主程式 */
+/* 旻軒的英文單字練習室 v1.0.2 - 遊戲主程式 */
 (function () {
   "use strict";
 
@@ -16,6 +16,7 @@
   };
 
   var DIFF_NAME = { easy: "簡單", medium: "中等", hard: "困難" };
+  var DAILY_STAGE_NAME = { ALL: "全字庫", jh: "國中", hs: "高中" };
   var VOCAB_PAGE_SIZE = 50;
 
   // ------------------------------------------------------------ 工具
@@ -32,13 +33,35 @@
     } catch (e) { return fallback; }
   }
   function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-  function shuffle(arr) {
+  function shuffle(arr, rng) {
     var a = arr.slice();
+    var rand = rng || Math.random;
     for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
+      var j = Math.floor(rand() * (i + 1));
       var t = a[i]; a[i] = a[j]; a[j] = t;
     }
     return a;
+  }
+  function todayKey() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    return d.getFullYear() + "-" + (m.length < 2 ? "0" + m : m) + "-" + (day.length < 2 ? "0" + day : day);
+  }
+  // 決定性亂數產生器（每日挑戰同日同題用）
+  function seededRng(seedStr) {
+    var h = 2166136261;
+    for (var i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    var a = h >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
   }
   function toast(msg, bad) {
     var box = $("toastContainer");
@@ -60,8 +83,8 @@
 
   // ------------------------------------------------------------ 狀態
   var prefs = Object.assign({
-    mode: "challenge", roundSize: 10, difficulty: "medium", levels: ["jh1"],
-    topics: [], pos: [], source: "filter", autoSpeak: false, playerName: ""
+    mode: "challenge", roundSize: 10, dailyStage: "ALL", difficulty: "medium", levels: ["jh1"],
+    topics: [], pos: [], source: "filter", autoSpeak: false, autoSpeakOnLoad: false, speechRate: 0.9, playerName: ""
   }, load(KEYS.PREFS, {}));
   var stats = load(KEYS.STATS, {});
   var picked = new Set(load(KEYS.PICKED, []));
@@ -85,12 +108,11 @@
     allWords = REG.getAllBuiltInWords().concat(customWords);
     wordById = {};
     allWords.forEach(function (w) { wordById[w.id] = w; });
-    // 清理已不存在的勾選
     picked.forEach(function (id) { if (!wordById[id]) picked.delete(id); });
   }
 
   // ------------------------------------------------------------ 提示字母產生
-  function generateClueIndices(word, difficulty) {
+  function generateClueIndices(word, difficulty, rng) {
     var idx = [];
     for (var i = 0; i < word.length; i++) if (/[A-Za-z]/.test(word[i])) idx.push(i);
     var L = idx.length;
@@ -102,12 +124,20 @@
     if (difficulty === "medium" || L === 3) return set;
     var middle = idx.slice(1, L - 1);
     var k = L === 4 ? 1 : Math.max(1, Math.min(L - 3, Math.round((L - 2) * 0.35)));
-    shuffle(middle).slice(0, k).forEach(function (m) { set.add(m); });
+    shuffle(middle, rng).slice(0, k).forEach(function (m) { set.add(m); });
     return set;
   }
 
   // ------------------------------------------------------------ 題庫篩選
+  function getDailyPool(stage) {
+    var builtIn = REG.getAllBuiltInWords();
+    if (stage === "jh") return builtIn.filter(function (w) { return w.level.indexOf("jh") === 0; });
+    if (stage === "hs") return builtIn.filter(function (w) { return w.level.indexOf("hs") === 0; });
+    return builtIn;
+  }
+
   function getPool() {
+    if (prefs.mode === "daily") return getDailyPool(prefs.dailyStage || "ALL");
     var src = prefs.source;
     if (src === "picked") return allWords.filter(function (w) { return picked.has(w.id); });
     if (src === "wrong") return allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; });
@@ -122,7 +152,31 @@
     });
   }
 
+  function currentStageTag() {
+    if (prefs.mode === "daily") return "daily";
+    if (prefs.source !== "filter" || !prefs.levels.length) return "mixed";
+    var allJh = prefs.levels.every(function (id) { return id.indexOf("jh") === 0; });
+    var allHs = prefs.levels.every(function (id) { return id.indexOf("hs") === 0; });
+    if (allJh) return "jh";
+    if (allHs) return "hs";
+    return "mixed";
+  }
+
+  function inferEntryStage(e) {
+    if (e.stage) return e.stage;
+    var s = String(e.scopeLabel || "");
+    if (s.indexOf("每日挑戰") !== -1) return "daily";
+    var hasJh = s.indexOf("國") !== -1;
+    var hasHs = s.indexOf("高") !== -1;
+    if (hasJh && !hasHs) return "jh";
+    if (hasHs && !hasJh) return "hs";
+    return "mixed";
+  }
+
   function scopeLabel() {
+    if (prefs.mode === "daily") {
+      return "每日挑戰(" + (DAILY_STAGE_NAME[prefs.dailyStage] || "全字庫") + ") " + todayKey();
+    }
     if (prefs.source === "picked") return "勾選清單";
     if (prefs.source === "wrong") return "錯題本";
     var names = prefs.levels.map(function (id) { var l = REG.getLevelById(id); return l ? l.name : id; });
@@ -140,6 +194,12 @@
     $("statWrongBook").textContent = String(review);
     $("statCorrect").textContent = String(c);
     $("statAccuracy").textContent = (c + w) ? Math.round(c / (c + w) * 100) + "%" : "—";
+  }
+
+  function syncSpeedUI() {
+    var rate = AU.getSpeechRate();
+    $("speechRate").value = String(rate);
+    $("btnSpeedToggle").textContent = rate <= 0.75 ? "🐢 0.7x" : "🔊 0.9x";
   }
 
   // ------------------------------------------------------------ 分頁
@@ -161,39 +221,80 @@
     $("screenResult").classList.toggle("hidden", name !== "result");
   }
 
-  // ------------------------------------------------------------ 設定畫面
+  // ------------------------------------------------------------ 設定畫面（分組＋精熟度）
   function renderSetup() {
-    // 模式
     $("modeChallenge").classList.toggle("is-active", prefs.mode === "challenge");
+    $("modeDaily").classList.toggle("is-active", prefs.mode === "daily");
     $("modeEndless").classList.toggle("is-active", prefs.mode === "endless");
     $("roundSizeRow").classList.toggle("hidden", prefs.mode !== "challenge");
+    $("dailyRow").classList.toggle("hidden", prefs.mode !== "daily");
+    $("scopeSection").classList.toggle("hidden", prefs.mode === "daily");
     $("roundSize").value = String(prefs.roundSize);
-    // 難度
+    $("dailyStage").value = prefs.dailyStage || "ALL";
+    $("dailyDateLabel").textContent = "📅 今日挑戰（" + todayKey() + "）";
+
     ["easy", "medium", "hard"].forEach(function (d) {
       $("diff" + d.charAt(0).toUpperCase() + d.slice(1)).classList.toggle("is-active", prefs.difficulty === d);
     });
-    // 分級
-    var grid = $("levelGrid");
-    grid.innerHTML = "";
-    REG.LEVELS.forEach(function (lv) {
-      var count = allWords.filter(function (w) { return w.level === lv.id; }).length;
-      var locked = lv.status !== "active";
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "level-card" + (locked ? " is-locked" : "") + (!locked && prefs.levels.indexOf(lv.id) !== -1 ? " is-active" : "");
-      b.style.setProperty("--lv-color", lv.color);
-      b.dataset.level = lv.id;
-      b.innerHTML = '<span class="lv-badge" style="background:' + lv.color + '">' + esc(lv.badge) + '</span>' +
-        '<span class="lv-name">' + esc(lv.name) + '</span>' +
-        '<span class="lv-desc">' + esc(lv.description) + '</span>' +
-        '<span class="lv-count">' + (locked ? "🔒 即將推出" : count + " 字") + '</span>';
-      grid.appendChild(b);
+
+    // 計算各分級字數與已精熟數
+    var countByLv = {}, masteredByLv = {};
+    allWords.forEach(function (w) {
+      countByLv[w.level] = (countByLv[w.level] || 0) + 1;
+      var st = stats[w.id];
+      if (st && st.c > 0 && !st.review) masteredByLv[w.level] = (masteredByLv[w.level] || 0) + 1;
     });
-    // 主題 / 詞性
+
+    var groupsBox = $("levelGroups");
+    groupsBox.innerHTML = "";
+    REG.GROUPS.forEach(function (grp) {
+      var wrap = document.createElement("div");
+      wrap.className = "level-group";
+
+      var groupLevels = REG.LEVELS.filter(function (l) { return l.groupId === grp.id; });
+      var activeIds = groupLevels.filter(function (l) { return l.status === "active"; }).map(function (l) { return l.id; });
+      var allSelected = activeIds.length > 0 && activeIds.every(function (id) { return prefs.levels.indexOf(id) !== -1; });
+
+      var head = document.createElement("div");
+      head.className = "level-group-head";
+      head.innerHTML = '<span class="level-group-title">' + esc(grp.name) + "</span>" +
+        (grp.selectable
+          ? '<button type="button" class="btn btn-secondary btn-sm btn-group-toggle" data-group="' + esc(grp.id) + '">' +
+            (allSelected ? "取消全選" : "一鍵全選") + "</button>"
+          : "");
+      wrap.appendChild(head);
+
+      var grid = document.createElement("div");
+      grid.className = "level-grid";
+      groupLevels.forEach(function (lv) {
+        var count = countByLv[lv.id] || 0;
+        var mastered = masteredByLv[lv.id] || 0;
+        var pct = count ? Math.round(mastered / count * 100) : 0;
+        var locked = lv.status !== "active";
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "level-card" + (locked ? " is-locked" : "") + (!locked && prefs.levels.indexOf(lv.id) !== -1 ? " is-active" : "");
+        b.style.setProperty("--lv-color", lv.color);
+        b.dataset.level = lv.id;
+        b.innerHTML = '<span class="lv-badge" style="background:' + lv.color + '">' + esc(lv.badge) + "</span>" +
+          '<span class="lv-name">' + esc(lv.name) + "</span>" +
+          '<span class="lv-desc">' + esc(lv.description) + "</span>" +
+          '<span class="lv-count">' + (locked ? "🔒 即將推出" : count + " 字") + "</span>" +
+          (!locked && count > 0
+            ? '<div class="lv-mastery"><div class="lv-mastery-text"><span>已精熟 ' + mastered + "/" + count + "</span><span>" + pct + '%</span></div><div class="lv-bar"><div class="lv-bar-fill" style="width:' + pct + '%"></div></div></div>'
+            : "");
+        grid.appendChild(b);
+      });
+      wrap.appendChild(grid);
+      groupsBox.appendChild(wrap);
+    });
+
     renderChips("topicChips", REG.TOPICS, prefs.topics, "topic");
     renderChips("posChips", REG.POS_LIST, prefs.pos, "pos");
     $("sourceSelect").value = prefs.source;
     $("autoSpeak").checked = !!prefs.autoSpeak;
+    $("autoSpeakOnLoad").checked = !!prefs.autoSpeakOnLoad;
+    syncSpeedUI();
     updateMatch();
   }
 
@@ -213,7 +314,7 @@
 
   function updateMatch() {
     var n = getPool().length;
-    $("matchCount").textContent = String(n);
+    $("matchCount").textContent = prefs.mode === "daily" ? String(Math.min(CFG.DAILY_COUNT || 15, n)) + "（今日固定）" : String(n);
     var hint = "";
     if (n === 0) {
       if (prefs.source === "picked") hint = "字彙庫還沒有勾選任何單字，請先到「字彙庫與清單」勾選。";
@@ -232,10 +333,18 @@
     var pool = getPool();
     if (!pool.length) { toast("沒有符合條件的單字", true); return; }
     AU.unlock();
-    var queue = shuffle(pool);
-    if (prefs.mode === "challenge") queue = queue.slice(0, prefs.roundSize);
+    var queue, dailyRng = null;
+    if (prefs.mode === "daily") {
+      var sortedPool = pool.slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      dailyRng = seededRng(todayKey() + "|" + (prefs.dailyStage || "ALL"));
+      queue = shuffle(sortedPool, dailyRng).slice(0, CFG.DAILY_COUNT || 15);
+    } else {
+      queue = shuffle(pool);
+      if (prefs.mode === "challenge") queue = queue.slice(0, prefs.roundSize);
+    }
     game = {
-      mode: prefs.mode, difficulty: prefs.difficulty, pool: pool, queue: queue, idx: 0,
+      mode: prefs.mode, difficulty: prefs.difficulty, stage: currentStageTag(), scope: scopeLabel(),
+      pool: pool, queue: queue, idx: 0, dailyRng: dailyRng,
       score: 0, combo: 0, maxCombo: 0, correct: 0, answered: 0, wrongItems: [],
       startedAt: Date.now(), cur: null, finished: false, submitted: false, target: queue.length
     };
@@ -245,7 +354,8 @@
 
   function loadQuestion() {
     var item = game.queue[game.idx];
-    var reveal = generateClueIndices(item.word, game.difficulty);
+    var clueRng = game.mode === "daily" ? seededRng(todayKey() + "|clue|" + item.id) : null;
+    var reveal = generateClueIndices(item.word, game.difficulty, clueRng);
     game.cur = { item: item, reveal: reveal, hints: 0, answered: false, retries: 0, isReview: !!(stats[item.id] && stats[item.id].review) };
 
     var lv = REG.getLevelById(item.level);
@@ -269,6 +379,7 @@
     renderTiles();
     updateHud();
     focusInput();
+    if (prefs.autoSpeakOnLoad) AU.speak(item.word);
   }
 
   function focusInput() {
@@ -281,8 +392,9 @@
     var comboEl = $("hudCombo");
     comboEl.textContent = String(game.combo);
     comboEl.classList.toggle("combo-hot", game.combo >= 3);
-    if (game.mode === "challenge") {
-      $("hudProgressText").textContent = "第 " + Math.min(game.idx + 1, game.target) + " / " + game.target + " 題";
+    if (game.mode === "challenge" || game.mode === "daily") {
+      var prefix = game.mode === "daily" ? "📅 每日第 " : "第 ";
+      $("hudProgressText").textContent = prefix + Math.min(game.idx + 1, game.target) + " / " + game.target + " 題";
       $("hudProgressFill").style.width = Math.round(game.idx / game.target * 100) + "%";
     } else {
       $("hudProgressText").textContent = "無盡練習 ・ 已作答 " + game.answered + " 題";
@@ -322,7 +434,7 @@
         cls += " is-empty"; ch = "_";
       }
       if (!answerState && i === typed.length && i < L && !cur.answered) cls += " is-cursor";
-      html += '<span class="' + cls + '">' + esc(ch) + '</span>';
+      html += '<span class="' + cls + '">' + esc(ch) + "</span>";
     }
     box.innerHTML = html;
   }
@@ -355,6 +467,14 @@
       return { status: matchesPattern(n, item, reveal) ? "synonym_correct" : "synonym_retry", input: n };
     }
     return { status: "wrong", input: n };
+  }
+
+  function relatedSynonymsHtml(item) {
+    var list = Array.from(SYN.getSynonymsForItem(item, allWords)).slice(0, 8);
+    if (!list.length) return "";
+    return '<div class="syn-row"><span>🔗 相關同義字：</span>' +
+      list.map(function (s) { return '<span class="syn-pill">' + esc(s) + "</span>"; }).join("") +
+      "</div>";
   }
 
   function awardPoints() {
@@ -414,6 +534,7 @@
     $("btnSkip").disabled = true;
 
     var ok = res.status === "correct" || res.status === "synonym_correct";
+    var synHtml = relatedSynonymsHtml(item);
     if (ok) {
       var pts = awardPoints();
       game.score += pts;
@@ -430,7 +551,7 @@
       var extra = res.status === "synonym_correct" ? "<div>你輸入的是同義字 <b>" + esc(res.input) + "</b>，本題原目標字為：<b>" + esc(item.word) + "</b></div>" : "";
       var comboTxt = !cur.hints && game.combo >= 2 ? "<div>🔥 " + game.combo + " COMBO!</div>" : (cur.hints ? "<div>（使用提示，不累加連擊）</div>" : "");
       showFeedback("is-good", title,
-        "<div><b>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + extra + comboTxt, true);
+        "<div><b>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + extra + comboTxt + synHtml, true);
     } else {
       game.combo = 0;
       game.wrongItems.push(item);
@@ -440,7 +561,7 @@
       renderTiles("wrong");
       showFeedback("is-bad", "✘ 答錯了",
         "<div>你的答案：" + diffLine(res.input, item.word) + "</div>" +
-        "<div>正確答案：<b class='diff-line diff-ok'>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>", true);
+        "<div>正確答案：<b class='diff-line diff-ok'>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + synHtml, true);
     }
     updateHud();
     if (prefs.autoSpeak) AU.speak(item.word);
@@ -470,7 +591,7 @@
     $("btnSkip").disabled = true;
     renderTiles("correct");
     showFeedback("is-bad", "⏭ 已跳過",
-      "<div>答案：<b class='diff-line diff-ok'>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>", true);
+      "<div>答案：<b class='diff-line diff-ok'>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + relatedSynonymsHtml(item), true);
     updateHud();
     if (prefs.autoSpeak) AU.speak(item.word);
     focusInput();
@@ -481,7 +602,7 @@
     var cur = game.cur, t = cur.item.word;
     var candidates = [];
     for (var i = 0; i < t.length; i++) if (/[A-Za-z]/.test(t[i]) && !cur.reveal.has(i)) candidates.push(i);
-    if (candidates.length <= 1) { toast("只剩最後一個字母了，加油！"); return; }
+    if (candidates.length <= 1) { toast("只剩最後一個字母了，加油！"); focusInput(); return; }
     cur.reveal.add(candidates[Math.floor(Math.random() * candidates.length)]);
     cur.hints++;
     AU.playHint();
@@ -493,7 +614,7 @@
   function nextQuestion() {
     if (!game || !game.cur || !game.cur.answered) return;
     game.idx++;
-    if (game.mode === "challenge" && game.idx >= game.queue.length) { finishGame(true); return; }
+    if ((game.mode === "challenge" || game.mode === "daily") && game.idx >= game.queue.length) { finishGame(true); return; }
     if (game.mode === "endless" && game.idx >= game.queue.length) game.queue = game.queue.concat(shuffle(game.pool));
     loadQuestion();
   }
@@ -510,13 +631,14 @@
     game.elapsed = Date.now() - game.startedAt;
 
     var newBest = false;
-    if (game.mode === "challenge" && game.score > (best.score || 0)) {
+    if ((game.mode === "challenge" || game.mode === "daily") && game.score > (best.score || 0)) {
       best.score = game.score; save(KEYS.BEST, best); newBest = true;
     }
     renderStats();
 
-    $("resultTitle").textContent = game.mode === "challenge"
-      ? (completed ? (stars >= 2 ? "STAGE CLEAR!" : "GAME OVER... 再接再厲") : "STAGE ENDED")
+    var isTimedStage = game.mode === "challenge" || game.mode === "daily";
+    $("resultTitle").textContent = isTimedStage
+      ? (completed ? (stars >= 2 ? (game.mode === "daily" ? "DAILY CLEAR!" : "STAGE CLEAR!") : "GAME OVER... 再接再厲") : "STAGE ENDED")
       : "練習結算";
     var starHtml = "";
     for (var i = 1; i <= 3; i++) starHtml += '<span class="' + (i <= stars ? "star-on" : "star-off") + '" style="animation-delay:' + (i * 0.2) + 's">★</span>';
@@ -534,7 +656,7 @@
     });
     $("resultWrongList").innerHTML = wrongHtml ? "<div class='note'>這回合的錯題（已收進錯題本）：</div>" + wrongHtml : "";
 
-    var canSubmit = game.mode === "challenge" && completed && total >= 5;
+    var canSubmit = isTimedStage && completed && total >= 5;
     $("submitScoreBox").classList.toggle("hidden", !canSubmit);
     $("btnSubmitScore").disabled = false;
     $("resultName").value = prefs.playerName || "";
@@ -552,7 +674,7 @@
     LB.submitEntry({
       playerName: chk.name, score: game.score, accuracy: game.accuracy, correctCount: game.correct,
       totalCount: game.answered, maxCombo: game.maxCombo, difficulty: game.difficulty,
-      scopeLabel: scopeLabel(), avgMsPerQuestion: Math.round(game.elapsed / Math.max(1, game.answered))
+      stage: game.stage, scopeLabel: game.scope, avgMsPerQuestion: Math.round(game.elapsed / Math.max(1, game.answered))
     }).then(function () {
       game.submitted = true;
       toast("🏆 已上傳排行榜！");
@@ -566,7 +688,6 @@
   function quitGame() {
     if (!game) return;
     if (game.answered === 0) { game = null; showScreen("setup"); renderSetup(); return; }
-    // 若目前題目已答，就以目前進度結算
     finishGame(game.mode === "endless" ? true : false);
   }
 
@@ -707,7 +828,12 @@
     $("boardBody").innerHTML = '<tr><td colspan="9" class="note">載入中…</td></tr>';
     LB.fetchEntries().then(function (list) {
       var df = $("boardDiff").value;
-      var rows = list.filter(function (e) { return df === "ALL" || e.difficulty === df; });
+      var st = $("boardStage").value;
+      var rows = list.filter(function (e) {
+        if (df !== "ALL" && e.difficulty !== df) return false;
+        if (st !== "ALL" && inferEntryStage(e) !== st) return false;
+        return true;
+      });
       var html = "";
       rows.slice(0, 100).forEach(function (e, i) {
         var warn = isAdmin && e.flaggedReason ? ' <span class="warn-tag" title="' + esc(e.flaggedReason) + '">⚠️</span>' : "";
@@ -717,8 +843,26 @@
           "<td>" + esc(e.scopeLabel) + "</td><td>" + esc(new Date(e.createdAt).toLocaleDateString()) + "</td>" +
           (isAdmin ? '<td><button type="button" class="mini-btn adm-del" title="刪除此筆">🗑</button><button type="button" class="mini-btn adm-ren" title="改名">✏️</button><button type="button" class="mini-btn adm-kick" title="踢除並封鎖">🚫</button></td>' : "") + "</tr>";
       });
-      $("boardBody").innerHTML = html || '<tr><td colspan="9" class="note">還沒有紀錄，快去挑戰上榜吧！</td></tr>';
+      $("boardBody").innerHTML = html || '<tr><td colspan="9" class="note">這個篩選條件下還沒有紀錄，快去挑戰上榜吧！</td></tr>';
     });
+  }
+
+  // ------------------------------------------------------------ 版本更新日誌
+  function openChangelog() {
+    var builtIn = REG.getAllBuiltInWords();
+    var jhCount = builtIn.filter(function (w) { return w.level.indexOf("jh") === 0; }).length;
+    var hsCount = builtIn.filter(function (w) { return w.level.indexOf("hs") === 0; }).length;
+    $("changelogStats").innerHTML =
+      '<div class="stat"><span class="stat-label">目前版本</span><strong class="stat-value">v' + esc(CFG.VERSION) + "</strong></div>" +
+      '<div class="stat"><span class="stat-label">國中會考</span><strong class="stat-value">' + jhCount + "</strong></div>" +
+      '<div class="stat"><span class="stat-label">高中學測</span><strong class="stat-value">' + hsCount + "</strong></div>" +
+      '<div class="stat"><span class="stat-label">自建單字</span><strong class="stat-value">' + customWords.length + "</strong></div>";
+    $("changelogList").innerHTML = (CFG.CHANGELOG || []).map(function (c) {
+      return '<div class="changelog-entry"><h3>v' + esc(c.version) + " (" + esc(c.date) + ")</h3><ul>" +
+        c.items.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") +
+        "</ul></div>";
+    }).join("");
+    $("changelogModal").classList.remove("hidden");
   }
 
   // ------------------------------------------------------------ 管理者
@@ -731,7 +875,9 @@
   }
 
   function anyModalOpen() {
-    return !$("adminLoginModal").classList.contains("hidden") || !$("adminPanelModal").classList.contains("hidden");
+    return !$("adminLoginModal").classList.contains("hidden") ||
+      !$("adminPanelModal").classList.contains("hidden") ||
+      !$("changelogModal").classList.contains("hidden");
   }
 
   function openAdmin() {
@@ -795,28 +941,44 @@
 
   // ------------------------------------------------------------ 事件綁定
   function bind() {
-    // 分頁
     $("tabPlay").addEventListener("click", function () { showTab("play"); });
     $("tabVocab").addEventListener("click", function () { showTab("vocab"); });
     $("tabBoard").addEventListener("click", function () { showTab("board"); });
 
-    // 靜音
+    $("btnVersion").textContent = "v" + CFG.VERSION;
+    $("btnVersion").addEventListener("click", openChangelog);
+    $("btnCloseChangelog").addEventListener("click", function () { $("changelogModal").classList.add("hidden"); });
+
     function syncMute() { $("btnMute").textContent = AU.isMuted() ? "🔇" : "🔊"; }
-    $("btnMute").addEventListener("click", function () { AU.setMuted(!AU.isMuted()); syncMute(); if (!AU.isMuted()) AU.playKey(); });
+    $("btnMute").addEventListener("click", function () { AU.setMuted(!AU.isMuted()); syncMute(); if (!AU.isMuted()) { AU.unlock(); AU.playKey(); } });
     syncMute();
 
-    // 標題連點
     $("appTitle").addEventListener("click", onTitleClick);
     $("btnAdminBadge").addEventListener("click", openAdminPanel);
 
     // 設定
     $("modeChallenge").addEventListener("click", function () { prefs.mode = "challenge"; savePrefs(); renderSetup(); });
+    $("modeDaily").addEventListener("click", function () { prefs.mode = "daily"; savePrefs(); renderSetup(); });
     $("modeEndless").addEventListener("click", function () { prefs.mode = "endless"; savePrefs(); renderSetup(); });
     $("roundSize").addEventListener("change", function () { prefs.roundSize = parseInt($("roundSize").value, 10) || 10; savePrefs(); updateMatch(); });
+    $("dailyStage").addEventListener("change", function () { prefs.dailyStage = $("dailyStage").value; savePrefs(); updateMatch(); });
     document.querySelectorAll(".diff-card").forEach(function (b) {
       b.addEventListener("click", function () { prefs.difficulty = b.dataset.diff; savePrefs(); renderSetup(); });
     });
-    $("levelGrid").addEventListener("click", function (e) {
+    $("levelGroups").addEventListener("click", function (e) {
+      var grpBtn = e.target.closest(".btn-group-toggle");
+      if (grpBtn) {
+        var ids = REG.getLevelsByGroup(grpBtn.dataset.group).map(function (l) { return l.id; });
+        var allSelected = ids.every(function (id) { return prefs.levels.indexOf(id) !== -1; });
+        if (allSelected) {
+          prefs.levels = prefs.levels.filter(function (id) { return ids.indexOf(id) === -1; });
+        } else {
+          ids.forEach(function (id) { if (prefs.levels.indexOf(id) === -1) prefs.levels.push(id); });
+        }
+        if (prefs.source !== "filter") prefs.source = "filter";
+        savePrefs(); renderSetup();
+        return;
+      }
       var card = e.target.closest(".level-card");
       if (!card || card.classList.contains("is-locked")) {
         if (card) toast("這個分級即將推出，敬請期待！");
@@ -839,6 +1001,18 @@
     $("posChips").addEventListener("click", chipHandler);
     $("sourceSelect").addEventListener("change", function () { prefs.source = $("sourceSelect").value; savePrefs(); updateMatch(); });
     $("autoSpeak").addEventListener("change", function () { prefs.autoSpeak = $("autoSpeak").checked; savePrefs(); });
+    $("autoSpeakOnLoad").addEventListener("change", function () { prefs.autoSpeakOnLoad = $("autoSpeakOnLoad").checked; savePrefs(); });
+    $("speechRate").addEventListener("change", function () {
+      var r = parseFloat($("speechRate").value) || 0.9;
+      prefs.speechRate = r; AU.setSpeechRate(r); savePrefs(); syncSpeedUI();
+    });
+    $("btnSpeedToggle").addEventListener("click", function () {
+      var next = AU.getSpeechRate() <= 0.75 ? 0.9 : 0.7;
+      prefs.speechRate = next; AU.setSpeechRate(next); savePrefs(); syncSpeedUI();
+      toast(next <= 0.75 ? "🐢 已切換慢速朗讀 (0.7x)" : "🔊 已切換正常語速 (0.9x)");
+      if (game && game.cur) AU.speak(game.cur.item.word);
+      focusInput();
+    });
     $("btnStart").addEventListener("click", startGame);
 
     // 遊戲
@@ -848,8 +1022,11 @@
       if (e.inputType !== "deleteContentBackward") AU.playKey();
       renderTiles();
     });
+    $("qCard").addEventListener("click", function (e) {
+      if (!e.target.closest("button") && !e.target.closest("input") && game && game.cur && !game.cur.answered) focusInput();
+    });
     $("btnHint").addEventListener("click", useHint);
-    $("btnSpeak").addEventListener("click", function () { if (game && game.cur) AU.speak(game.cur.item.word); focusInput(); });
+    $("btnSpeak").addEventListener("click", function () { AU.unlock(); if (game && game.cur) AU.speak(game.cur.item.word); focusInput(); });
     $("btnSkip").addEventListener("click", skipQuestion);
     $("btnNext").addEventListener("click", nextQuestion);
     $("btnQuit").addEventListener("click", quitGame);
@@ -873,7 +1050,7 @@
         if (e.target.checked) picked.add(id); else picked.delete(id);
         savePicked(); $("pickedCount").textContent = String(picked.size);
       } else if (e.target.classList.contains("act-speak")) {
-        if (wordById[id]) AU.speak(wordById[id].word);
+        AU.unlock(); if (wordById[id]) AU.speak(wordById[id].word);
       } else if (e.target.classList.contains("act-del")) {
         if (!confirm("確定刪除這個自建單字？")) return;
         customWords = customWords.filter(function (w) { return w.id !== id; });
@@ -893,7 +1070,7 @@
     $("btnClearPicked").addEventListener("click", function () { picked.clear(); savePicked(); renderVocab(); });
     $("btnPracticePicked").addEventListener("click", function () {
       if (!picked.size) { toast("請先勾選要練習的單字", true); return; }
-      prefs.source = "picked"; savePrefs();
+      prefs.mode = "challenge"; prefs.source = "picked"; savePrefs();
       showTab("play"); showScreen("setup"); renderSetup(); startGame();
     });
     $("btnSaveList").addEventListener("click", function () {
@@ -940,6 +1117,7 @@
     });
 
     // 排行榜
+    $("boardStage").addEventListener("change", renderBoard);
     $("boardDiff").addEventListener("change", renderBoard);
     $("btnRefreshBoard").addEventListener("click", renderBoard);
     $("boardBody").addEventListener("click", function (e) {
@@ -999,29 +1177,67 @@
       LB.clearAllEntries().then(function () { toast("排行榜已清空"); renderBoard(); });
     });
 
-    // 全域快捷鍵
+    // 全域快捷鍵＋自動聚焦輸入框＋聲音解鎖
     document.addEventListener("keydown", function (e) {
+      AU.unlock();
       if (e.ctrlKey && e.shiftKey && (e.key === "M" || e.key === "m")) { e.preventDefault(); openAdmin(); return; }
       if (e.key === "Escape") {
         $("adminLoginModal").classList.add("hidden");
         $("adminPanelModal").classList.add("hidden");
+        $("changelogModal").classList.add("hidden");
         return;
       }
       if (anyModalOpen()) return;
       var inGame = !$("viewPlay").classList.contains("hidden") && !$("screenGame").classList.contains("hidden");
-      if (!inGame) return;
+      if (!inGame || !game || !game.cur) return;
+
       if (e.altKey && !e.ctrlKey) {
         var k = e.key.toLowerCase();
         if (k === "h") { e.preventDefault(); useHint(); }
-        else if (k === "s") { e.preventDefault(); if (game && game.cur) AU.speak(game.cur.item.word); }
+        else if (k === "s") { e.preventDefault(); AU.speak(game.cur.item.word); }
         else if (k === "n") { e.preventDefault(); skipQuestion(); }
+        return;
+      }
+
+      var inp = $("answerInput");
+      // 已答題：在畫面任何地方按 Enter 直接進下一題
+      if (game.cur.answered) {
+        if (e.key === "Enter" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          e.preventDefault();
+          nextQuestion();
+        }
+        return;
+      }
+
+      // 作答中：按 / 立即聚焦輸入框
+      if (e.key === "/" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        inp.focus();
+        return;
+      }
+
+      // 作答中：若焦點不在輸入框，直接打英文字母或 Backspace 自動聚焦並輸入，不需滑鼠點擊
+      if (document.activeElement !== inp && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (/^[a-zA-Z'\-]$/.test(e.key)) {
+          e.preventDefault();
+          inp.focus();
+          inp.value += e.key;
+          AU.playKey();
+          renderTiles();
+        } else if (e.key === "Backspace") {
+          e.preventDefault();
+          inp.focus();
+          inp.value = inp.value.slice(0, -1);
+          renderTiles();
+        }
       }
     });
-    document.addEventListener("pointerdown", function () { AU.unlock(); }, { once: true });
+    document.addEventListener("pointerdown", function () { AU.unlock(); }, { passive: true });
   }
 
   // ------------------------------------------------------------ 啟動
   function init() {
+    if (prefs.speechRate) AU.setSpeechRate(prefs.speechRate);
     rebuildWords();
     FX.init();
     initVocabControls();
@@ -1033,11 +1249,14 @@
     showTab("play");
   }
 
-  // 提供給測試用的內部介面
   window.MinxuanVocab = {
     generateClueIndices: generateClueIndices,
     evaluateSubmission: function (raw, item, reveal) { return evaluateSubmission(raw, item, reveal || new Set()); },
-    getAllWords: function () { return allWords; }
+    getAllWords: function () { return allWords; },
+    getDailyQueue: function (stage) {
+      var sortedPool = getDailyPool(stage || "ALL").slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      return shuffle(sortedPool, seededRng(todayKey() + "|" + (stage || "ALL"))).slice(0, CFG.DAILY_COUNT || 15);
+    }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
