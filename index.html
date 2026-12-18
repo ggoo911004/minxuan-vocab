@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旻軒的英文單字練習室</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+  <div class="cabinet">
+    <!-- 頂部 -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">ABC</div>
+        <div>
+          <h1 class="brand-title" id="appTitle">旻軒的英文單字練習室</h1>
+          <p class="brand-sub">INSERT COIN ▸ SPELL ▸ LEVEL UP</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
+        <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
+      </div>
+    </header>
+
+    <nav class="main-nav" aria-label="主要分頁">
+      <button type="button" class="nav-tab is-active" data-tab="play" id="tabPlay">🎮 開始遊戲</button>
+      <button type="button" class="nav-tab" data-tab="vocab" id="tabVocab">📚 字彙庫與清單</button>
+      <button type="button" class="nav-tab" data-tab="board" id="tabBoard">🏆 排行榜</button>
+    </nav>
+
+    <section class="stats-strip" aria-label="學習統計">
+      <div class="stat"><span class="stat-label">最高分</span><strong class="stat-value" id="statBest">0</strong></div>
+      <div class="stat"><span class="stat-label">錯題本</span><strong class="stat-value" id="statWrongBook">0</strong></div>
+      <div class="stat"><span class="stat-label">累計答對</span><strong class="stat-value" id="statCorrect">0</strong></div>
+      <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="statAccuracy">—</strong></div>
+    </section>
+
+    <!-- ================= 開始遊戲 ================= -->
+    <main id="viewPlay" class="view">
+      <!-- 設定畫面 -->
+      <section id="screenSetup" class="panel">
+        <h2 class="panel-title">1. 選擇模式</h2>
+        <div class="seg-row">
+          <button type="button" class="seg-btn is-active" id="modeChallenge" data-mode="challenge">⚔️ 闖關挑戰</button>
+          <button type="button" class="seg-btn" id="modeEndless" data-mode="endless">♾️ 無盡練習</button>
+        </div>
+        <div class="field-row" id="roundSizeRow">
+          <label for="roundSize">每回合題數</label>
+          <select id="roundSize" class="input">
+            <option value="10">10 題</option>
+            <option value="20">20 題</option>
+            <option value="30">30 題</option>
+          </select>
+        </div>
+
+        <h2 class="panel-title">2. 選擇難度</h2>
+        <div class="diff-grid">
+          <button type="button" class="diff-card" data-diff="easy" id="diffEasy">
+            <span class="diff-name">簡單</span>
+            <span class="diff-demo">a _ p _ e</span>
+            <span class="diff-desc">頭尾＋隨機中間字母</span>
+          </button>
+          <button type="button" class="diff-card is-active" data-diff="medium" id="diffMedium">
+            <span class="diff-name">中等</span>
+            <span class="diff-demo">a _ _ _ e</span>
+            <span class="diff-desc">只有頭尾字母</span>
+          </button>
+          <button type="button" class="diff-card" data-diff="hard" id="diffHard">
+            <span class="diff-name">困難</span>
+            <span class="diff-demo">_ _ _ _ _</span>
+            <span class="diff-desc">只有底線字數提示</span>
+          </button>
+        </div>
+
+        <h2 class="panel-title">3. 選擇字彙範圍（可複選）</h2>
+        <div class="level-grid" id="levelGrid"></div>
+
+        <details class="adv" id="advDetails">
+          <summary>進階篩選：主題、詞性、題目來源</summary>
+          <div class="adv-body">
+            <div class="adv-block">
+              <div class="adv-label">主題（不選＝全部）</div>
+              <div class="chip-row" id="topicChips"></div>
+            </div>
+            <div class="adv-block">
+              <div class="adv-label">詞性（不選＝全部）</div>
+              <div class="chip-row" id="posChips"></div>
+            </div>
+            <div class="adv-block">
+              <label class="adv-label" for="sourceSelect">題目來源</label>
+              <select id="sourceSelect" class="input">
+                <option value="filter">依上方分級／主題／詞性</option>
+                <option value="picked">只練「字彙庫」已勾選的單字</option>
+                <option value="wrong">只練錯題本</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <div class="setup-footer">
+          <div class="match-box">符合題庫：<strong id="matchCount">0</strong> 字</div>
+          <label class="check"><input type="checkbox" id="autoSpeak" /> 答完自動朗讀</label>
+          <button type="button" class="btn btn-primary btn-big" id="btnStart">▶ START</button>
+        </div>
+        <p class="setup-hint" id="startHint"></p>
+      </section>
+
+      <!-- 遊戲畫面 -->
+      <section id="screenGame" class="panel hidden">
+        <div class="hud">
+          <div class="hud-item"><span>SCORE</span><strong id="hudScore">0</strong></div>
+          <div class="hud-item"><span>COMBO</span><strong id="hudCombo">0</strong></div>
+          <div class="hud-item hud-progress">
+            <span id="hudProgressText">第 1 / 10 題</span>
+            <div class="bar"><div class="bar-fill" id="hudProgressFill"></div></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnQuit">結束</button>
+        </div>
+
+        <article class="q-card" id="qCard">
+          <div class="q-tags">
+            <span class="tag tag-pos" id="qPos">n.</span>
+            <span class="tag" id="qLevel">JH1</span>
+            <span class="tag" id="qTopic">主題</span>
+            <span class="tag tag-review hidden" id="qReview">錯題複習</span>
+          </div>
+          <div class="q-meaning" id="qMeaning">中文意思</div>
+          <div class="q-len" id="qLen">共 5 個字母</div>
+          <div class="tiles" id="tiles" aria-label="字母格"></div>
+          <form id="answerForm" autocomplete="off">
+            <input type="text" id="answerInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="輸入完整單字，Enter 送出" />
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" id="btnSubmit">送出 <kbd>Enter</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnHint">💡 提示 <kbd>Alt+H</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnSpeak">🔊 朗讀 <kbd>Alt+S</kbd></button>
+              <button type="button" class="btn btn-ghost" id="btnSkip">跳過 <kbd>Alt+N</kbd></button>
+            </div>
+          </form>
+          <div class="feedback hidden" id="feedback" aria-live="polite">
+            <div class="feedback-title" id="feedbackTitle"></div>
+            <div class="feedback-body" id="feedbackBody"></div>
+            <button type="button" class="btn btn-primary" id="btnNext">下一題 <kbd>Enter</kbd></button>
+          </div>
+        </article>
+      </section>
+
+      <!-- 結算畫面 -->
+      <section id="screenResult" class="panel hidden">
+        <h2 class="result-title" id="resultTitle">STAGE CLEAR!</h2>
+        <div class="stars" id="resultStars"></div>
+        <div class="result-grid">
+          <div class="stat"><span class="stat-label">分數</span><strong class="stat-value" id="resultScore">0</strong></div>
+          <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="resultAcc">0%</strong></div>
+          <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value" id="resultCombo">0</strong></div>
+          <div class="stat"><span class="stat-label">答對 / 題數</span><strong class="stat-value" id="resultCount">0/0</strong></div>
+        </div>
+        <div class="result-wrong" id="resultWrongList"></div>
+        <div class="submit-score" id="submitScoreBox">
+          <label for="resultName">玩家名稱</label>
+          <input type="text" id="resultName" class="input" maxlength="16" placeholder="輸入名稱上榜" />
+          <button type="button" class="btn btn-primary" id="btnSubmitScore">🏆 上傳排行榜</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnPlayAgain">再玩一次</button>
+          <button type="button" class="btn btn-secondary" id="btnBackSetup">回設定</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= 字彙庫 ================= -->
+    <main id="viewVocab" class="view hidden">
+      <section class="panel">
+        <h2 class="panel-title">字彙庫</h2>
+        <div class="filters">
+          <input type="search" id="vocabSearch" class="input" placeholder="搜尋單字或中文…" />
+          <select id="vocabLevel" class="input"><option value="ALL">全部分級</option></select>
+          <select id="vocabTopic" class="input"><option value="ALL">全部主題</option></select>
+          <select id="vocabPos" class="input"><option value="ALL">全部詞性</option></select>
+          <select id="vocabStatus" class="input">
+            <option value="ALL">全部狀態</option>
+            <option value="PICKED">已勾選</option>
+            <option value="WRONG">錯題本</option>
+            <option value="CUSTOM">自建單字</option>
+          </select>
+        </div>
+        <div class="list-bar">
+          <span>已勾選 <strong id="pickedCount">0</strong> 字</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSelectPage">勾選本頁</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSelectFiltered">勾選全部篩選結果</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearPicked">清除勾選</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnPracticePicked">▶ 練習勾選的單字</button>
+        </div>
+        <div class="list-bar">
+          <input type="text" id="listName" class="input input-sm" placeholder="清單名稱，例如：國一第一次段考" maxlength="30" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveList">儲存為清單</button>
+          <select id="savedListSelect" class="input input-sm"><option value="">（選擇已存清單）</option></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnLoadList">載入</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnDeleteList">刪除清單</button>
+        </div>
+        <div class="table-wrap">
+          <table class="vocab-table">
+            <thead><tr><th></th><th>單字</th><th>詞性</th><th>中文</th><th>分級</th><th>主題</th><th>紀錄</th><th></th></tr></thead>
+            <tbody id="vocabBody"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button type="button" class="btn btn-secondary btn-sm" id="vocabPrev">‹ 上一頁</button>
+          <span id="vocabPageInfo">1 / 1</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="vocabNext">下一頁 ›</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">新增自建單字</h2>
+        <div class="filters">
+          <input type="text" id="cwWord" class="input" placeholder="英文單字" maxlength="30" />
+          <select id="cwPos" class="input"></select>
+          <input type="text" id="cwMeaning" class="input" placeholder="中文意思" maxlength="40" />
+          <select id="cwTopic" class="input"></select>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddCustom">＋ 新增</button>
+        </div>
+        <h2 class="panel-title">CSV 匯入／匯出（自建單字）</h2>
+        <p class="note">欄位：<code>word,pos,meaning,topic</code>（第一列為標題列）。</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCsvTemplate">下載範本</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCsvExport">匯出自建單字</button>
+          <select id="csvMode" class="input input-sm">
+            <option value="merge">匯入：合併</option>
+            <option value="replace">匯入：取代全部自建</option>
+          </select>
+          <label class="btn btn-secondary btn-sm file-btn">選擇 CSV 匯入<input type="file" id="csvFile" accept=".csv,text/csv" class="hidden" /></label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnResetStats">重置全部答題紀錄</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= 排行榜 ================= -->
+    <main id="viewBoard" class="view hidden">
+      <section class="panel">
+        <h2 class="panel-title">🏆 排行榜 <span class="note" id="boardMode"></span></h2>
+        <div class="filters">
+          <select id="boardDiff" class="input">
+            <option value="ALL">全部難度</option>
+            <option value="easy">簡單</option>
+            <option value="medium">中等</option>
+            <option value="hard">困難</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshBoard">重新整理</button>
+        </div>
+        <div class="table-wrap">
+          <table class="vocab-table">
+            <thead><tr><th>#</th><th>玩家</th><th>分數</th><th>正確率</th><th>連擊</th><th>難度</th><th>範圍</th><th>日期</th><th class="admin-col hidden"></th></tr></thead>
+            <tbody id="boardBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">旻軒的英文單字練習室 ・ 快捷鍵：Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
+  </div>
+
+  <!-- 管理者登入 -->
+  <div class="modal-backdrop hidden" id="adminLoginModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>🔐 管理者驗證</h2>
+      <input type="password" id="adminKeyInput" class="input" placeholder="輸入金鑰" autocomplete="off" />
+      <p class="note" id="adminLoginMsg"></p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnAdminLogin">進入</button>
+        <button type="button" class="btn btn-ghost" id="btnAdminLoginCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理者面板 -->
+  <div class="modal-backdrop hidden" id="adminPanelModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>🛠️ 管理者面板</h2>
+        <button type="button" class="btn btn-icon" id="btnCloseAdmin" aria-label="關閉">✕</button>
+      </div>
+      <div class="admin-grid">
+        <div class="adm-block">
+          <h3>管理者名稱</h3>
+          <div class="btn-row"><input type="text" id="adminNameInput" class="input input-sm" maxlength="16" /><button type="button" class="btn btn-secondary btn-sm" id="btnSaveAdminName">儲存</button></div>
+        </div>
+        <div class="adm-block">
+          <h3>金鑰</h3>
+          <div class="btn-row"><input type="text" id="newKeyInput" class="input input-sm" placeholder="新金鑰（至少 4 字）" /><button type="button" class="btn btn-secondary btn-sm" id="btnChangeKey">更改</button><button type="button" class="btn btn-ghost btn-sm" id="btnResetKey">還原預設</button></div>
+        </div>
+        <div class="adm-block">
+          <h3>封鎖名稱</h3>
+          <div class="btn-row"><input type="text" id="banNameInput" class="input input-sm" placeholder="完整名稱" /><button type="button" class="btn btn-secondary btn-sm" id="btnAddBanName">新增</button></div>
+          <div class="chip-row" id="banNameList"></div>
+        </div>
+        <div class="adm-block">
+          <h3>禁用字詞（名稱包含即拒絕）</h3>
+          <div class="btn-row"><input type="text" id="banKwInput" class="input input-sm" placeholder="關鍵字" /><button type="button" class="btn btn-secondary btn-sm" id="btnAddBanKw">新增</button></div>
+          <div class="chip-row" id="banKwList"></div>
+        </div>
+        <div class="adm-block">
+          <h3>雲端排行榜（選用）</h3>
+          <select id="cloudProvider" class="input input-sm">
+            <option value="local">本機（預設）</option>
+            <option value="firebase">Firebase Realtime Database</option>
+            <option value="gas">Google Apps Script</option>
+          </select>
+          <input type="text" id="cloudUrl" class="input input-sm" placeholder="端點網址" />
+          <input type="text" id="cloudKey" class="input input-sm" placeholder="API key / auth（選填）" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveCloud">儲存雲端設定</button>
+        </div>
+        <div class="adm-block">
+          <h3>排行榜資料</h3>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportBoard">匯出 JSON</button>
+            <label class="btn btn-secondary btn-sm file-btn">匯入 JSON<input type="file" id="importBoardFile" accept=".json,application/json" class="hidden" /></label>
+            <button type="button" class="btn btn-danger btn-sm" id="btnClearBoard">清空排行榜</button>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row"><button type="button" class="btn btn-ghost" id="btnAdminLogout">登出管理者</button></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script defer src="config.js"></script>
+  <script defer src="data/levels.js"></script>
+  <script defer src="data/jh1.js"></script>
+  <script defer src="data/jh2.js"></script>
+  <script defer src="data/jh3.js"></script>
+  <script defer src="data/synonyms.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="leaderboard.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
