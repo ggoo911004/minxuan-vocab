@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.1.2 - Halo 風格賽博斯巴達橫向射擊模式 (Cyber Spartan) */
+/* 旻軒的英文單字練習室 v1.1.3 - Halo 風格賽博斯巴達橫向射擊模式 (Cyber Spartan) */
 (function () {
   "use strict";
 
@@ -53,10 +53,15 @@
     { id: "overclock", title: "🔥 磁軌武器超頻", desc: "本局後續得分 +25%，並獲得 3 發雙倍火力" }
   ];
 
+  var WEAPONS = {
+    plasma: { id: "plasma", name: "電漿蓄力砲", unlockLv: 1, scoreMult: 1.0 },
+    rifle: { id: "rifle", name: "UNSC MA5 突擊步槍", unlockLv: 3, scoreMult: 0.9 }
+  };
+
   var SPEED_MULT = { slow: 0.72, normal: 1.0, fast: 1.35 };
 
   var initialized = false;
-  var arcPrefs = { mode: "stage", stageSize: 10, speed: "normal", heroClass: "spartan" };
+  var arcPrefs = { mode: "stage", stageSize: 10, speed: "normal", heroClass: "spartan", weapon: "plasma" };
   var run = null;
   var lastArcWrongs = [];
   var medalTimer = null;
@@ -69,12 +74,17 @@
     var c = SPARTAN_CLASSES[id] || SPARTAN_CLASSES.spartan;
     return effLv() >= c.unlockLv ? c : SPARTAN_CLASSES.spartan;
   }
+  function getWeapon(id) {
+    var w = WEAPONS[id] || WEAPONS.plasma;
+    return effLv() >= w.unlockLv ? w : WEAPONS.plasma;
+  }
 
   function loadArcPrefs() {
     try {
       var raw = localStorage.getItem(CFG.STORAGE_PREFIX + "arcade_prefs");
       if (raw) Object.assign(arcPrefs, JSON.parse(raw));
       if (!SPARTAN_CLASSES[arcPrefs.heroClass]) arcPrefs.heroClass = "spartan";
+      if (!WEAPONS[arcPrefs.weapon]) arcPrefs.weapon = "plasma";
     } catch (e) {}
   }
   function saveArcPrefs() {
@@ -124,6 +134,20 @@
     });
     if ($("arcLockTitan")) $("arcLockTitan").classList.toggle("hidden", lvNow >= 5);
     if ($("arcLockPhantom")) $("arcLockPhantom").classList.toggle("hidden", lvNow >= 8);
+
+    // 主武器解鎖狀態同步（Lv.3 解鎖 MA5 突擊步槍）
+    if (WEAPONS[arcPrefs.weapon] && lvNow < WEAPONS[arcPrefs.weapon].unlockLv) {
+      arcPrefs.weapon = "plasma";
+      saveArcPrefs();
+    }
+    ["plasma", "rifle"].forEach(function (wid) {
+      var el = $("arcWeapon" + wid.charAt(0).toUpperCase() + wid.slice(1));
+      if (!el) return;
+      var locked = lvNow < WEAPONS[wid].unlockLv;
+      el.classList.toggle("is-locked", locked);
+      el.classList.toggle("is-active", !locked && arcPrefs.weapon === wid);
+    });
+    if ($("arcLockRifle")) $("arcLockRifle").classList.toggle("hidden", lvNow >= 3);
 
     $("arcModeStage").classList.toggle("is-active", arcPrefs.mode === "stage");
     $("arcModeEndless").classList.toggle("is-active", arcPrefs.mode === "endless");
@@ -273,6 +297,7 @@
 
     var lvNow = effLv();
     var cls = getHeroClass(arcPrefs.heroClass);
+    var wpn = getWeapon(arcPrefs.weapon);
     var hpBonus = lvNow >= 9 ? 1 : 0; // Lv.9 少校解鎖：強化體質 HP+1
     var stageTarget = isRevenge
       ? Math.max(4, pool.length)
@@ -280,13 +305,15 @@
 
     run = {
       cls: cls,
+      weapon: wpn.id,
+      weaponSpec: wpn,
       isRevenge: isRevenge,
       mode: isRevenge ? "stage" : arcPrefs.mode,
       stageTarget: stageTarget,
       difficulty: C.prefs.difficulty,
       scope: isRevenge
         ? "🔫 雪恥戰(" + pool.length + "字)"
-        : ("🔫 射擊[" + cls.name.slice(0, 2) + "/" + (arcPrefs.mode === "stage" ? "闖關" + stageTarget : "無盡") + "] " + C.scopeLabel()),
+        : ("🔫 射擊[" + cls.name.slice(0, 2) + (wpn.id === "rifle" ? "/MA5/" : "/") + (arcPrefs.mode === "stage" ? "闖關" + stageTarget : "無盡") + "] " + C.scopeLabel()),
       pool: pool,
       queue: C.shuffle(pool),
       hp: cls.hp + hpBonus,
@@ -326,11 +353,13 @@
       submitted: false,
       hero: {
         x: 0.14, runPhase: 0, dashTimer: 0, slideTimer: 0, hurtTimer: 0,
-        charge: 0, recoil: 0, scanTimer: 0, shieldBreakFlash: 0, shieldRechargeAnim: 0, lastStepSign: 1
+        charge: 0, recoil: 0, muzzleFlash: 0, scanTimer: 0, shieldBreakFlash: 0, shieldRechargeAnim: 0, lastStepSign: 1
       },
       enemy: null,
       cur: null,
       beams: [],
+      bullets: [],
+      casings: [],
       particles: [],
       shockwaves: [],
       popups: [],
@@ -517,7 +546,9 @@
     var reveal = C.generateClueIndices(item.word, run.difficulty);
     run.cur = {
       item: item, reveal: reveal, hints: 0, deciphered: false,
-      needsCorrection: false, wrongAttempt: "", wrongCount: 0, timedOut: false
+      needsCorrection: false, wrongAttempt: "", wrongCount: 0, timedOut: false,
+      prevTyped: "", hitSlots: {}, uniqueHits: 0, totalSlots: Math.max(1, item.word.length), chipDamage: 0,
+      rifleHitsCount: 0, rifleStrayCount: 0
     };
     if (run.enemy) {
       run.enemy.duration = enemyDuration(item.word, run.enemy.type);
@@ -537,7 +568,9 @@
     inp.value = "";
     inp.readOnly = false;
     inp.classList.remove("is-misfire");
-    inp.placeholder = "直接打字蓄力，按 Enter 開火！（不會拼可按兩下 1 破譯" + (effLv() >= 2 ? "或按 2 閃避" : "") + "）";
+    inp.placeholder = run.weapon === "rifle"
+      ? "逐字開火！（看彈道有無打偏辨別對錯，拼完按 Enter 點射收頭）"
+      : ("直接打字蓄力，按 Enter 開火！（不會拼可按兩下 1 破譯" + (effLv() >= 2 ? "或按 2 閃避" : "") + "）");
     $("btnArcFire").disabled = false;
     $("btnArcFire").innerHTML = '🔫 開火 <kbd>Enter</kbd>';
     $("arcTilesLabel").classList.add("hidden");
@@ -662,11 +695,13 @@
     box.style.setProperty("--tile-size", size + "px");
     run.hero.charge = Math.min(1, typed.length / Math.max(1, L));
 
+    var isRifleStealth = run.weapon === "rifle" && !cur.deciphered;
     var html = "";
     for (var i = 0; i < total; i++) {
       var cls = "tile", ch = "";
       if (i >= L) {
-        cls += cur.deciphered ? " is-wrong-mark is-overflow" : " is-overflow";
+        // MA5 突擊步槍：下方字卡絕不變紅提示，全靠觀察戰場彈道是否打偏！
+        cls += cur.deciphered ? " is-wrong-mark is-overflow" : (isRifleStealth ? " is-typed" : " is-overflow");
         ch = typed[i];
       } else if (!/[A-Za-z]/.test(target[i])) {
         cls += " is-fixed"; ch = target[i];
@@ -680,7 +715,7 @@
         }
       } else if (i < typed.length) {
         cls += " is-typed"; ch = typed[i];
-        if (cur.reveal.has(i) && typed[i] !== lowerTarget[i]) cls += " is-conflict";
+        if (!isRifleStealth && cur.reveal.has(i) && typed[i] !== lowerTarget[i]) cls += " is-conflict";
       } else if (cur.reveal.has(i)) {
         cls += " is-hint"; ch = target[i];
       } else {
@@ -690,6 +725,127 @@
       html += '<span class="' + cls + '">' + C.esc(ch) + "</span>";
     }
     box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------ MA5 突擊步槍逐字實彈射擊與防刷血機制
+  function fireRifleRound(isHit, alreadyDamaged) {
+    if (!run) return;
+    var tier = weaponTier();
+    var ex = run.enemy ? run.enemy.x : 0.72;
+    var ey = run.enemy ? (run.enemy.type === "boss" ? 0.50 : 0.58) : 0.58;
+    var tracerCol = tier >= 3 ? "#fb923c" : (tier === 2 ? "#38bdf8" : "#fde047");
+
+    run.hero.muzzleFlash = 0.075;
+    run.hero.recoil = 0.065;
+
+    // 拋出旋轉黃銅彈殼
+    run.casings.push({
+      x: 0.19, y: 0.55,
+      vx: -0.09 - Math.random() * 0.08,
+      vy: -0.24 - Math.random() * 0.09,
+      rot: Math.random() * 3, vrot: 14 + Math.random() * 8,
+      life: 0.52, maxLife: 0.52
+    });
+
+    if (isHit) {
+      run.cur.rifleHitsCount++;
+      AU.playRifleHit(tier);
+      var ty = ey + (Math.random() - 0.5) * 0.06;
+      run.bullets.push({
+        x1: 0.23, y1: 0.57, x2: ex - 0.01, y2: ty,
+        hit: true, ricochet: false, color: alreadyDamaged ? "#cbd5e1" : tracerCol,
+        life: 0.11, maxLife: 0.11
+      });
+      if (run.enemy) run.enemy.hitFlash = alreadyDamaged ? 0.05 : 0.11;
+      // 命中火花（首次擊碎該格護甲火花更亮；退格重打同一格僅微光確認命中、不重複扣血）
+      var spCount = alreadyDamaged ? 4 : 9;
+      for (var i = 0; i < spCount; i++) {
+        var ang = Math.PI * 0.6 + Math.random() * Math.PI * 0.8;
+        var spd = 0.12 + Math.random() * 0.25;
+        run.particles.push({
+          x: ex - 0.015, y: ty,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 0.05,
+          life: 0.22 + Math.random() * 0.15, maxLife: 0.37,
+          size: alreadyDamaged ? 2 : 3,
+          color: alreadyDamaged ? "#94a3b8" : tracerCol
+        });
+      }
+    } else {
+      // 打錯字母：下方字格不變紅，但戰場上子彈明顯隨機打偏（高空掠過或擦地跳彈！）
+      run.cur.rifleStrayCount++;
+      AU.playRifleMiss();
+      var groundRicochet = Math.random() < 0.5;
+      var tx, ty2, rx = 0, ry = 0;
+      if (groundRicochet) {
+        tx = 0.35 + Math.random() * Math.max(0.14, ex - 0.42);
+        ty2 = 0.76;
+        rx = Math.min(0.98, tx + 0.12 + Math.random() * 0.08);
+        ry = 0.52 - Math.random() * 0.16;
+        // 擦地跳彈火花
+        for (var j = 0; j < 6; j++) {
+          run.particles.push({
+            x: tx, y: ty2,
+            vx: 0.08 + Math.random() * 0.18, vy: -0.14 - Math.random() * 0.16,
+            life: 0.25, maxLife: 0.25, size: 2.4, color: "#fde047"
+          });
+        }
+      } else {
+        tx = Math.min(0.99, ex + 0.10 + Math.random() * 0.08);
+        ty2 = 0.08 + Math.random() * 0.21;
+      }
+      run.bullets.push({
+        x1: 0.23, y1: 0.57, x2: tx, y2: ty2,
+        hit: false, ricochet: groundRicochet, rx: rx, ry: ry,
+        color: "#cbd5e1", life: 0.17, maxLife: 0.17
+      });
+    }
+  }
+
+  function onArcTypingInput() {
+    if (!run || !run.cur) return;
+    var cur = run.cur;
+    var typed = $("arcInput").value.toLowerCase();
+
+    if (run.weapon !== "rifle" || run.phase !== "running" || cur.needsCorrection || cur.deciphered) {
+      cur.prevTyped = typed;
+      AU.playKey();
+      renderArcTiles();
+      return;
+    }
+
+    var prev = cur.prevTyped || "";
+    cur.prevTyped = typed;
+
+    // 按退格鍵（Backspace）刪除時不開槍，也不回復已削掉的護甲
+    if (typed.length <= prev.length) {
+      AU.playKey();
+      renderArcTiles();
+      return;
+    }
+
+    var lowerTarget = cur.item.word.toLowerCase();
+    var startIdx = Math.max(prev.length, typed.length - 3);
+    for (var k = startIdx; k < typed.length; k++) {
+      var prefixOk = (k < lowerTarget.length) && (typed.slice(0, k + 1) === lowerTarget.slice(0, k + 1));
+      if (prefixOk) {
+        var firstHitOnSlot = !cur.hitSlots[k];
+        if (firstHitOnSlot) {
+          cur.hitSlots[k] = true;
+          cur.uniqueHits++;
+          cur.chipDamage = Math.min(0.88, (cur.uniqueHits / cur.totalSlots) * 0.88);
+          // 首次命中該字母護甲：微幅壓制擊退敵人！
+          if (run.enemy) {
+            var tierBoost = weaponTier() >= 3 ? 1.35 : (weaponTier() === 2 ? 1.15 : 1.0);
+            var push = (run.enemy.type === "boss" ? 0.011 : 0.021) * tierBoost;
+            run.enemy.x = Math.min(0.94, run.enemy.x + push);
+          }
+        }
+        fireRifleRound(true, !firstHitOnSlot);
+      } else {
+        fireRifleRound(false, false);
+      }
+    }
+    renderArcTiles();
   }
 
   function showArcFeedback(kind, title, bodyHtml) {
@@ -720,7 +876,9 @@
     $("arcHudScore").textContent = String(run.score);
 
     var tier = weaponTier();
-    var wNames = { 1: "LV.1 戰術步槍", 2: "LV.2 雙管針刺砲", 3: "LV.3 斯巴達雷射" };
+    var wNames = run.weapon === "rifle"
+      ? { 1: "LV.1 MA5 突擊步槍", 2: "LV.2 穿甲曳光步槍", 3: "LV.3 超頻火神步槍" }
+      : { 1: "LV.1 電漿蓄力砲", 2: "LV.2 雙管針刺砲", 3: "LV.3 斯巴達雷射" };
     $("arcHudWeapon").textContent = wNames[tier];
     var comboEl = $("arcHudCombo");
     comboEl.textContent = run.combo + " COMBO";
@@ -770,7 +928,9 @@
     if (run.slowTimer > 0) buffs.push('<span class="arc-buff-pill buff-slow">⏱️ 時間緩速 ' + Math.ceil(run.slowTimer) + "s</span>");
     if (run.powerShots > 0) buffs.push('<span class="arc-buff-pill buff-power">⚡ 雙倍火力 x' + run.powerShots + "</span>");
     if (run.dropScoreMult > 1) buffs.push('<span class="arc-buff-pill buff-power">🔥 超頻 +' + Math.round((run.dropScoreMult - 1) * 100) + "%</span>");
-    if (tier >= 3) buffs.push('<span class="arc-buff-pill buff-overdrive">🔥 斯巴達雷射</span>');
+    if (tier >= 3) {
+      buffs.push('<span class="arc-buff-pill buff-overdrive">' + (run.weapon === "rifle" ? "🔥 超頻火神" : "🔥 斯巴達雷射") + "</span>");
+    }
     $("arcBuffBar").innerHTML = buffs.join("");
   }
 
@@ -894,6 +1054,7 @@
       addPopup(0.25, 0.46, "卡彈! MISFIRE", "#ff4d4d");
       showArcFeedback("is-bad", "💥 卡彈！敵人加速逼近中", "剛才拼的是 <b>" + C.esc(res.input) + "</b>，快修正再按 Enter 開火！");
       inpBad.focus(); inpBad.select();
+      cur.prevTyped = "";
       return;
     }
 
@@ -904,7 +1065,9 @@
 
     var sc = CFG.SCORING;
     var diffMult = sc.diffMultiplier[run.difficulty] || 1;
-    var clsMult = (run.cls.scoreMult || 1.0) * (run.dropScoreMult || 1.0);
+    var isRifle = run.weapon === "rifle";
+    var wpnScoreMult = isRifle ? 0.9 : 1.0;
+    var clsMult = (run.cls.scoreMult || 1.0) * (run.dropScoreMult || 1.0) * wpnScoreMult;
     var tier, dmg, pts, beamColor;
     var coreBroken = false;
     var wasCloseCall = run.enemy && run.enemy.x <= 0.31;
@@ -928,20 +1091,19 @@
       tier = weaponTier();
       var hasPower = run.powerShots > 0;
       if (hasPower) run.powerShots--;
-      dmg = 1 + (tier >= 3 ? 1 : 0) + (hasPower ? 1 : 0);
+      // 突擊步槍威力較小：對 BOSS 單題基礎固定扣 1 大格血（蓄力斯巴達雷射 LV.3 則可扣 2 格血）
+      dmg = 1 + (!isRifle && tier >= 3 ? 1 : 0) + (hasPower ? 1 : 0);
       if (lv >= 4) run.empCharge = Math.min(run.empMax, run.empCharge + 1);
 
-      // 連殺勳章判定
       var nowTs = Date.now();
       if (nowTs - run.lastCleanHitAt <= 6500) run.multiChain++; else run.multiChain = 1;
       run.lastCleanHitAt = nowTs;
 
-      // BOSS 核心蓄力斷招暴擊！
       if (run.enemy && run.enemy.type === "boss" && run.enemy.coreCharge > 0) {
         coreBroken = true;
         run.enemy.coreCharge = 0;
         run.enemy.coreCooldown = 6.2;
-        dmg += (lv >= 7 ? 2 : 1);
+        dmg += (!isRifle && lv >= 7 ? 2 : 1);
         maybeDropLoot(run.enemy.x, 0.48, "elite", true);
         awardMedal("core", "💥 核心斷招 CORE BREAKER!");
       } else if (wasCloseCall) {
@@ -954,7 +1116,6 @@
         awardMedal("overkill", "💀 暴走連殺 OVERKILL!");
       }
 
-      // 重裝泰坦型被動：破盾後無傷連中 4 題自動回充蜂巢護盾
       if (run.cls.autoRechargeHits > 0 && !run.shield) {
         run.shieldCleanHits++;
         if (run.shieldCleanHits >= run.cls.autoRechargeHits) {
@@ -967,20 +1128,38 @@
         }
       }
 
-      var tierMult = tier >= 3 ? 1.8 : (tier === 2 ? 1.35 : 1.0);
+      var tierMult = isRifle
+        ? (tier >= 3 ? 1.5 : (tier === 2 ? 1.25 : 1.0))
+        : (tier >= 3 ? 1.8 : (tier === 2 ? 1.35 : 1.0));
       var pwrMult = hasPower ? 1.5 : 1.0;
       var hintMult = cur.hints ? Math.max(0.3, 1 - 0.25 * cur.hints) : 1.0;
       pts = Math.round((sc.base + Math.min(200, run.combo * 20)) * diffMult * clsMult * tierMult * pwrMult * hintMult) + (coreBroken ? 150 : 0);
-      beamColor = tier >= 3 ? "#ff3b2e" : (tier === 2 ? "#d946ef" : "#00f0ff");
+      beamColor = isRifle
+        ? (tier >= 3 ? "#fb923c" : (tier === 2 ? "#38bdf8" : "#fde047"))
+        : (tier >= 3 ? "#ff3b2e" : (tier === 2 ? "#d946ef" : "#00f0ff"));
     }
 
     run.score += pts;
+    cur.chipDamage = 0;
 
     var ex2 = run.enemy ? run.enemy.x : 0.7;
     var ey2 = run.enemy && run.enemy.type === "boss" ? 0.50 : 0.58;
-    run.beams.push({ x1: 0.22, y1: tier >= 3 ? 0.52 : 0.58, x2: ex2, y2: ey2, tier: tier, life: 0.26, maxLife: 0.26, color: beamColor });
-    run.hero.recoil = tier >= 3 ? 0.24 : 0.15;
-    AU.playLaser(tier);
+    if (isRifle && !usedDecipher) {
+      // MA5 三連發收頭點射彈幕！
+      run.hero.muzzleFlash = 0.14;
+      run.hero.recoil = 0.14;
+      [-0.03, 0, 0.03].forEach(function (dy) {
+        run.bullets.push({
+          x1: 0.23, y1: 0.57, x2: ex2, y2: ey2 + dy,
+          hit: true, ricochet: false, color: beamColor, life: 0.18, maxLife: 0.18
+        });
+      });
+      AU.playRifleBurst(tier);
+    } else {
+      run.beams.push({ x1: 0.22, y1: tier >= 3 ? 0.52 : 0.58, x2: ex2, y2: ey2, tier: tier, life: 0.26, maxLife: 0.26, color: beamColor });
+      run.hero.recoil = tier >= 3 ? 0.24 : 0.15;
+      AU.playLaser(tier);
+    }
     if (!usedDecipher && (run.combo === 3 || run.combo === 6)) AU.playCombo(run.combo);
     if (C.prefs.autoSpeak) AU.speak(item.word);
 
@@ -1488,6 +1667,7 @@
     if (h.slideTimer > 0) h.slideTimer = Math.max(0, h.slideTimer - dt);
     if (h.hurtTimer > 0) h.hurtTimer = Math.max(0, h.hurtTimer - dt);
     if (h.recoil > 0) h.recoil = Math.max(0, h.recoil - dt);
+    if (h.muzzleFlash > 0) h.muzzleFlash = Math.max(0, h.muzzleFlash - dt);
     if (h.scanTimer > 0) h.scanTimer = Math.max(0, h.scanTimer - dt);
     if (h.shieldBreakFlash > 0) h.shieldBreakFlash = Math.max(0, h.shieldBreakFlash - dt);
     if (h.shieldRechargeAnim > 0) h.shieldRechargeAnim = Math.max(0, h.shieldRechargeAnim - dt);
@@ -1585,6 +1765,20 @@
     for (var bi = run.beams.length - 1; bi >= 0; bi--) {
       run.beams[bi].life -= dt;
       if (run.beams[bi].life <= 0) run.beams.splice(bi, 1);
+    }
+    for (var bli = run.bullets.length - 1; bli >= 0; bli--) {
+      run.bullets[bli].life -= dt;
+      if (run.bullets[bli].life <= 0) run.bullets.splice(bli, 1);
+    }
+    for (var ci = run.casings.length - 1; ci >= 0; ci--) {
+      var cs = run.casings[ci];
+      cs.life -= dt;
+      cs.x += cs.vx * dt;
+      cs.y += cs.vy * dt;
+      cs.vy += 0.95 * dt;
+      cs.rot += cs.vrot * dt;
+      if (cs.y > 0.76) { cs.y = 0.76; cs.vy *= -0.35; cs.vx *= 0.6; }
+      if (cs.life <= 0) run.casings.splice(ci, 1);
     }
     for (var pi = run.particles.length - 1; pi >= 0; pi--) {
       var p = run.particles[pi];
@@ -1742,6 +1936,36 @@
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = thick * 0.42;
         ctx.beginPath(); ctx.moveTo(b.x1 * W, b.y1 * H); ctx.lineTo(b.x2 * W, b.y2 * H); ctx.stroke();
       }
+      ctx.restore();
+    });
+
+    // MA5 突擊步槍高速曳光彈道與打偏跳彈軌跡
+    run.bullets.forEach(function (bl) {
+      var a = Math.max(0, bl.life / bl.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.lineCap = "round";
+      ctx.shadowColor = bl.color;
+      ctx.shadowBlur = (bl.hit ? 10 : 6) * dpr;
+      ctx.strokeStyle = bl.color;
+      ctx.lineWidth = (bl.hit ? 3.2 : 2.2) * dpr;
+      if (!bl.hit) ctx.setLineDash([7 * dpr, 5 * dpr]);
+      ctx.beginPath();
+      ctx.moveTo(bl.x1 * W, bl.y1 * H);
+      ctx.lineTo(bl.x2 * W, bl.y2 * H);
+      if (bl.ricochet) ctx.lineTo(bl.rx * W, bl.ry * H);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 拋出的旋轉黃銅彈殼
+    run.casings.forEach(function (cs) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, cs.life / cs.maxLife);
+      ctx.translate(cs.x * W, cs.y * H);
+      ctx.rotate(cs.rot);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(-2.5 * dpr, -1.1 * dpr, 5 * dpr, 2.2 * dpr);
       ctx.restore();
     });
 
@@ -1977,8 +2201,48 @@
 
     var gunX = hx + 5 * s, gunY = hy - 34 * s;
     var muzX = gunX + 28 * s, muzY = gunY + 2 * s;
+    var isRifle = run.weapon === "rifle";
 
-    if (tier >= 3) {
+    if (isRifle) {
+      // === UNSC MA5 全自動突擊步槍（犢牛式槍身＋數位彈藥螢幕＋戰術槍燈／榴彈器） ===
+      ctx.fillStyle = tier >= 3 ? "#3b2316" : "#242c3d";
+      ctx.strokeStyle = tier >= 3 ? "#fb923c" : (tier === 2 ? "#38bdf8" : "#94a3b8");
+      ctx.lineWidth = 1.3 * s;
+      ctx.beginPath();
+      ctx.moveTo(gunX - 4 * s, gunY + 7 * s);
+      ctx.lineTo(gunX + 2 * s, gunY - 2 * s);
+      ctx.lineTo(gunX + 22 * s, gunY - 2 * s);
+      ctx.lineTo(gunX + 29 * s, gunY + 2.5 * s);
+      ctx.lineTo(gunX + 28 * s, gunY + 6.5 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // MA5 招牌青藍彈藥計數螢幕
+      ctx.fillStyle = tier >= 3 ? "#ffd300" : "#00f0ff";
+      ctx.fillRect(gunX + 8 * s, gunY - 3.2 * s, 6 * s, 2.4 * s);
+      // 槍管與下掛榴彈器
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(gunX + 27 * s, gunY + 1.5 * s, 6 * s, 2.6 * s);
+      if (tier >= 2) {
+        ctx.fillStyle = tier >= 3 ? "#ea580c" : "#0284c7";
+        ctx.fillRect(gunX + 16 * s, gunY + 5.5 * s, 11 * s, 3 * s);
+      }
+      muzX = gunX + 33 * s; muzY = gunY + 2.8 * s;
+
+      // 擊發星芒槍口火光！
+      if (h.muzzleFlash > 0) {
+        ctx.save();
+        ctx.fillStyle = tier >= 3 ? "#ffedd5" : "#fef08a";
+        ctx.shadowColor = tier >= 3 ? "#fb923c" : "#fde047";
+        ctx.shadowBlur = 14 * s;
+        ctx.beginPath();
+        ctx.moveTo(muzX, muzY - 3 * s);
+        ctx.lineTo(muzX + 13 * s, muzY);
+        ctx.lineTo(muzX, muzY + 3 * s);
+        ctx.lineTo(muzX + 5 * s, muzY - 7 * s);
+        ctx.lineTo(muzX + 5 * s, muzY + 7 * s);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    } else if (tier >= 3) {
       gunX = hx - 8 * s; gunY = hy - 44 * s;
       muzX = gunX + 42 * s; muzY = gunY + 4 * s;
       ctx.fillStyle = "#333d29";
@@ -2017,19 +2281,15 @@
       }
       muzX = gunX + 27 * s; muzY = gunY + 3 * s;
     } else {
-      ctx.fillStyle = "#262f40";
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 1.2 * s;
-      ctx.beginPath();
-      ctx.moveTo(gunX - 2 * s, gunY + 6 * s);
-      ctx.lineTo(gunX + 3 * s, gunY - 1 * s);
-      ctx.lineTo(gunX + 23 * s, gunY - 1 * s);
-      ctx.lineTo(gunX + 26 * s, gunY + 3 * s);
-      ctx.lineTo(gunX + 24 * s, gunY + 6.5 * s);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // LV.1 電漿蓄力砲（發光電漿導軌線圈）
+      ctx.fillStyle = "#172554";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.3 * s;
+      ctx.fillRect(gunX, gunY, 26 * s, 7 * s);
+      ctx.strokeRect(gunX, gunY, 26 * s, 7 * s);
       ctx.fillStyle = "#00f0ff";
-      ctx.fillRect(gunX + 8 * s, gunY - 2.2 * s, 5 * s, 2.2 * s);
-      muzX = gunX + 27 * s; muzY = gunY + 2.5 * s;
+      ctx.fillRect(gunX + 6 * s, gunY + 2 * s, 14 * s, 2.5 * s);
+      muzX = gunX + 27 * s; muzY = gunY + 3.2 * s;
     }
 
     var shX = hx - 2 * s, shY = hy - 36 * s;
@@ -2057,8 +2317,9 @@
       }
     }
 
-    if (h.charge > 0 || run.powerShots > 0) {
-      var cr = (3.8 + h.charge * (tier >= 3 ? 12 : 9)) * s;
+    // 電漿蓄力砲槍口蓄力球（突擊步槍不蓄力球，改為擊發火光；但有雙倍火力時仍顯示金光）
+    if ((!isRifle && h.charge > 0) || run.powerShots > 0) {
+      var cr = (3.8 + (isRifle ? 0.35 : h.charge) * (tier >= 3 ? 12 : 9)) * s;
       var cColor = run.powerShots > 0 ? "#ffd300" : (tier >= 3 ? "#ff3b2e" : "#00f0ff");
       ctx.shadowColor = cColor;
       ctx.shadowBlur = 15 * s;
@@ -2178,9 +2439,11 @@
         ctx.restore();
       }
 
+      var chip = run.cur ? (run.cur.chipDamage || 0) : 0;
+      var effBossHp = Math.max(0.06, e.hp - chip);
       var bw = 96 * s, bh = 8.5 * s, bx = ex - bw / 2, by = ey - 60 * s;
       ctx.fillStyle = "#120618"; ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = "#ff2e55"; ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
+      ctx.fillStyle = "#ff2e55"; ctx.fillRect(bx, by, bw * Math.max(0, effBossHp / e.maxHp), bh);
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.3 * s; ctx.strokeRect(bx, by, bw, bh);
       for (var bi = 1; bi < e.maxHp; bi++) {
         var sx = bx + (bw / e.maxHp) * bi;
@@ -2302,6 +2565,28 @@
       ctx.stroke();
     });
 
+    // 非 BOSS 敵人：持 MA5 突擊步槍（或 2 血菁英怪）時繪製「依字母數分段削血」血條！
+    if (!isBoss && (run.weapon === "rifle" || e.maxHp > 1)) {
+      var chipN = run.cur ? (run.cur.chipDamage || 0) : 0;
+      var effHp = Math.max(0.06, e.hp - chipN);
+      var nbw = 48 * s, nbh = 5.5 * s, nbx = ex - nbw / 2, nby = ey - (e.type === "elite" ? 36 : 27) * s;
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(nbx, nby, nbw, nbh);
+      ctx.fillStyle = run.weapon === "rifle" ? "#facc15" : "#ff4d6d";
+      ctx.fillRect(nbx, nby, nbw * Math.max(0, effHp / e.maxHp), nbh);
+      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.lineWidth = 1 * s;
+      ctx.strokeRect(nbx, nby, nbw, nbh);
+      if (run.weapon === "rifle" && run.cur && run.cur.totalSlots > 1 && run.cur.totalSlots <= 14) {
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
+        var unitW = nbw / e.maxHp;
+        var baseBarX = nbx + (e.hp - 1) * unitW;
+        for (var ti = 1; ti < run.cur.totalSlots; ti++) {
+          var txTick = baseBarX + (unitW / run.cur.totalSlots) * ti;
+          ctx.beginPath(); ctx.moveTo(txTick, nby); ctx.lineTo(txTick, nby + nbh); ctx.stroke();
+        }
+      }
+    }
+
     var danger = Math.max(0, Math.min(1, (0.94 - e.x) / (0.94 - 0.18)));
     ctx.globalAlpha = 0.82;
     ctx.fillStyle = danger > 0.72 ? "#ff4d4d" : "#00f0ff";
@@ -2326,6 +2611,21 @@
         return;
       }
       arcPrefs.heroClass = cid;
+      saveArcPrefs();
+      renderArcSetup();
+    });
+
+    $("arcWeaponGrid").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-arcweapon]");
+      if (!btn) return;
+      var wid = btn.dataset.arcweapon;
+      var spec = WEAPONS[wid];
+      if (!spec) return;
+      if (effLv() < spec.unlockLv) {
+        C.toast("🔒 升至 Lv." + spec.unlockLv + "（下士）即可解鎖「" + spec.name + "」！", true);
+        return;
+      }
+      arcPrefs.weapon = wid;
       saveArcPrefs();
       renderArcSetup();
     });
@@ -2414,7 +2714,7 @@
 
     $("btnArcStart").addEventListener("click", function () { startArcade(); });
     $("arcForm").addEventListener("submit", function (e) { e.preventDefault(); fireShot(); });
-    $("arcInput").addEventListener("input", function () { AU.playKey(); renderArcTiles(); });
+    $("arcInput").addEventListener("input", onArcTypingInput);
     $("btnArcHint").addEventListener("click", useArcHint);
     $("btnArcDodge").addEventListener("click", useArcDodge);
     $("btnArcSpeak").addEventListener("click", function () { if (run && run.cur) AU.speak(run.cur.item.word); focusArcInput(); });
@@ -2485,13 +2785,12 @@
           e.preventDefault();
           inp.focus();
           inp.value += e.key;
-          AU.playKey();
-          renderArcTiles();
+          onArcTypingInput();
         } else if (e.key === "Backspace") {
           e.preventDefault();
           inp.focus();
           inp.value = inp.value.slice(0, -1);
-          renderArcTiles();
+          onArcTypingInput();
         }
       }
     });

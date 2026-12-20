@@ -1,8 +1,18 @@
 /* 旻軒的英文單字練習室 - 全域設定 */
 window.APP_CONFIG = {
   APP_TITLE: "旻軒的英文單字練習室",
-  VERSION: "1.1.2",
+  VERSION: "1.1.3",
   CHANGELOG: [
+    {
+      version: "1.1.3",
+      date: "2026-12-21",
+      items: [
+        "新增可解鎖主武器系統（精簡雙主武切換）：保留高暴擊衝榜向「⚡ 電漿蓄力砲」，並於 Lv.3（下士）解鎖士官長經典「🔫 UNSC MA5 突擊步槍」！",
+        "MA5 突擊步槍專屬福利手感：每打 1 個字母立即開火拋出彈殼——拼對精準命中敵人（分段削血＋微擊退壓制敵人逼近），拼錯時下方字格不變紅，但戰場上「子彈隨機打偏擦出跳彈火花與音效」！",
+        "智慧防刷血機制：每個字母位置獨立對應 1 格護甲（只扣一次血與擊退），按退格鍵重打正確字母依然顯示命中火花不誤導，但不會重複刷血；拼完按 Enter 以三連發點射／超頻榴彈帥氣收頭（支援同義字）",
+        "雙武器平衡與連擊進化：突擊步槍 3 連擊升級「穿甲青藍曳光彈」、6 連擊升級「超頻火神彈幕＋收頭榴彈」（打 BOSS 固定扣 1 大格血、基礎分數 90%），與蓄力重砲（100% 分數、斯巴達雷射一發轟 BOSS 2 格血）形成鮮明戰術分工"
+      ]
+    },
     {
       version: "1.1.2",
       date: "2026-12-20",
@@ -93,9 +103,9 @@ window.APP_CONFIG = {
   DAILY_COUNT: 15,
   // UNSC 斯巴達 10 階軍階解鎖表
   RANKS: [
-    { level: 1, xp: 0, title: "訓練新兵", en: "Recruit", icon: "🔰", unlock: "🟢 斯巴達突擊型、戰術步槍、[1] 雷達／全字破譯" },
+    { level: 1, xp: 0, title: "訓練新兵", en: "Recruit", icon: "🔰", unlock: "🟢 斯巴達突擊型、⚡ 電漿蓄力砲、[1] 雷達／全字破譯" },
     { level: 2, xp: 100, title: "二等兵", en: "Private", icon: "🥉", unlock: "[2] 🌀 極限滑鏟閃避（貼臉無敵保命）" },
-    { level: 3, xp: 280, title: "下士", en: "Corporal", icon: "🥈", unlock: "3 連擊「LV.2 雙管針刺砲」＋ 🏅 Halo 連殺勳章播報" },
+    { level: 3, xp: 280, title: "下士", en: "Corporal", icon: "🥈", unlock: "🔫 UNSC MA5 突擊步槍（逐字連發＋彈道打偏提示）＋ 3 連擊進化＆連殺勳章" },
     { level: 4, xp: 520, title: "中士", en: "Sergeant", icon: "⚡", unlock: "[3 / Tab] ⚡ EMP 脈衝大招（凍結敵人 6 秒＋送 2 提示）" },
     { level: 5, xp: 880, title: "上士", en: "Staff Sgt.", icon: "🛡️", unlock: "🛡️ 重裝泰坦型機體（4 血＋自動回充六角蜂巢護盾）" },
     { level: 6, xp: 1350, title: "槍砲士官", en: "Gunnery Sgt.", icon: "📦", unlock: "📦 ODST 軌道空投補給（中場／擊敗 BOSS 三選一強化）" },

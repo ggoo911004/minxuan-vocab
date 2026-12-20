@@ -189,6 +189,26 @@
         tone(960, 0, 0.12, "square", 0.08, 260);
       }
     },
+    playRifleHit: function (tier) {
+      // MA5 突擊步槍實彈擊發＋命中金屬聲
+      var t = tier || 1;
+      tone(240 + t * 30, 0, 0.055, "sawtooth", 0.085, 95);
+      tone(780 + t * 140, 0.012, 0.04, "square", 0.05, 420);
+    },
+    playRifleMiss: function () {
+      // 突擊步槍擊發＋子彈打偏擦地／掠空跳彈音 (Ricochet ping!)
+      tone(220, 0, 0.05, "sawtooth", 0.07, 90);
+      tone(1450 + Math.random() * 250, 0.025, 0.09, "sine", 0.055, 620);
+    },
+    playRifleBurst: function (tier) {
+      // 按 Enter 收頭三連發點射（LV.3 附加榴彈低頻爆震）
+      var t = tier || 1;
+      [0, 0.05, 0.10].forEach(function (off) {
+        tone(260 + t * 35, off, 0.05, "sawtooth", 0.085, 95);
+        tone(920 + t * 120, off + 0.01, 0.035, "square", 0.05);
+      });
+      if (t >= 3) tone(150, 0.11, 0.24, "sawtooth", 0.11, 38);
+    },
     playExplosion: function (big) {
       tone(big ? 140 : 190, 0, big ? 0.42 : 0.22, "sawtooth", big ? 0.13 : 0.09, 32);
       tone(big ? 95 : 130, 0.03, big ? 0.38 : 0.18, "triangle", big ? 0.12 : 0.08, 24);

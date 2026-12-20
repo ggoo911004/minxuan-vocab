@@ -424,6 +424,9 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 .class-grid {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;
 }
+.weapon-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;
+}
 .class-card {
   background: #080b1f; border: 2px solid var(--panel-border); border-radius: 9px;
   padding: 11px 12px; text-align: left; cursor: pointer; color: var(--text);
@@ -533,7 +536,7 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 /* ----- responsive ----- */
 @media (max-width: 640px) {
   .stats-strip, .result-grid { grid-template-columns: repeat(2, 1fr); }
-  .diff-grid, .class-grid, .arc-drop-grid { grid-template-columns: 1fr; }
+  .diff-grid, .class-grid, .weapon-grid, .arc-drop-grid { grid-template-columns: 1fr; }
   .arc-drop-mask { overflow-y: auto; justify-content: flex-start; }
   .brand-mark { display: none; }
   .btn-big { width: 100%; }
