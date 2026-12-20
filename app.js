@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.0.4 - 遊戲主程式 */
+/* 旻軒的英文單字練習室 v1.1.0 - 遊戲主程式 */
 (function () {
   "use strict";
 
@@ -171,6 +171,7 @@
   function inferEntryStage(e) {
     if (e.stage) return e.stage;
     var s = String(e.scopeLabel || "");
+    if (s.indexOf("射擊") !== -1) return "arcade";
     if (s.indexOf("每日挑戰") !== -1) return "daily";
     var hasJh = s.indexOf("國") !== -1;
     var hasHs = s.indexOf("高") !== -1;
@@ -238,12 +239,15 @@
 
   // ------------------------------------------------------------ 分頁
   function showTab(tab) {
-    ["play", "vocab", "board"].forEach(function (t) {
+    ["arcade", "play", "vocab", "board"].forEach(function (t) {
       var view = $("view" + t.charAt(0).toUpperCase() + t.slice(1));
       var btn = $("tab" + t.charAt(0).toUpperCase() + t.slice(1));
-      view.classList.toggle("hidden", t !== tab);
-      btn.classList.toggle("is-active", t === tab);
+      if (view) view.classList.toggle("hidden", t !== tab);
+      if (btn) btn.classList.toggle("is-active", t === tab);
     });
+    if (tab !== "arcade" && window.ArcadeShooter && window.ArcadeShooter.onTabHide) window.ArcadeShooter.onTabHide();
+    if (tab === "arcade" && window.ArcadeShooter && window.ArcadeShooter.onTabShow) window.ArcadeShooter.onTabShow();
+    if (tab === "play") renderSetup();
     if (tab === "vocab") renderVocab();
     if (tab === "board") renderBoard();
     if (tab === "play" && game && !$("screenGame").classList.contains("hidden")) focusInput();
@@ -1188,6 +1192,7 @@
 
   // ------------------------------------------------------------ 事件綁定
   function bind() {
+    $("tabArcade").addEventListener("click", function () { showTab("arcade"); });
     $("tabPlay").addEventListener("click", function () { showTab("play"); });
     $("tabVocab").addEventListener("click", function () { showTab("vocab"); });
     $("tabBoard").addEventListener("click", function () { showTab("board"); });
@@ -1214,7 +1219,7 @@
     $("modeEndless").addEventListener("click", function () { prefs.mode = "endless"; savePrefs(); renderSetup(); });
     $("roundSize").addEventListener("change", function () { prefs.roundSize = parseInt($("roundSize").value, 10) || 10; savePrefs(); updateMatch(); });
     $("dailyStage").addEventListener("change", function () { prefs.dailyStage = $("dailyStage").value; savePrefs(); updateMatch(); });
-    document.querySelectorAll(".diff-card").forEach(function (b) {
+    document.querySelectorAll("#viewPlay .diff-card").forEach(function (b) {
       b.addEventListener("click", function () { prefs.difficulty = b.dataset.diff; savePrefs(); renderSetup(); });
     });
     $("levelGroups").addEventListener("click", function (e) {
@@ -1559,8 +1564,49 @@
     renderStats();
     renderSetup();
     showScreen("setup");
-    showTab("play");
+    if (window.ArcadeShooter && window.ArcadeShooter.init) window.ArcadeShooter.init();
+    showTab("arcade");
   }
+
+  window.AppCore = {
+    prefs: prefs,
+    savePrefs: savePrefs,
+    getStats: function () { return stats; },
+    getPicked: function () { return picked; },
+    getAllWords: function () { return allWords; },
+    getPool: function (sourceOverride) {
+      var src = sourceOverride || prefs.source || "filter";
+      if (src === "picked") return allWords.filter(function (w) { return picked.has(w.id); });
+      if (src === "wrong") return allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; });
+      var lv = new Set(prefs.levels);
+      return allWords.filter(function (w) { return lv.has(w.level); });
+    },
+    scopeLabel: scopeLabel,
+    recordStat: recordStat,
+    updateBestScore: function (score) {
+      if (score > (best.score || 0)) {
+        best.score = score;
+        save(KEYS.BEST, best);
+        renderStats();
+        return true;
+      }
+      return false;
+    },
+    generateClueIndices: generateClueIndices,
+    evaluateSubmission: evaluateSubmission,
+    patternText: patternText,
+    relatedSynonymsHtml: relatedSynonymsHtml,
+    computeTileSize: computeTileSize,
+    countWrongSlots: countWrongSlots,
+    renderStats: renderStats,
+    renderSetup: renderSetup,
+    renderBoard: renderBoard,
+    showTab: showTab,
+    toast: toast,
+    esc: esc,
+    shuffle: shuffle,
+    anyModalOpen: anyModalOpen
+  };
 
   window.MinxuanVocab = {
     generateClueIndices: generateClueIndices,

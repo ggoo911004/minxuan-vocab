@@ -177,6 +177,46 @@
         tone(base * Math.pow(2, semi / 12), i * 0.06, 0.1, "square", 0.07);
       });
     },
+    playLaser: function (tier) {
+      var t = tier || 1;
+      if (t >= 3) {
+        tone(1200, 0, 0.22, "sawtooth", 0.11, 220);
+        tone(1600, 0.02, 0.18, "square", 0.08, 380);
+      } else if (t === 2) {
+        tone(1040, 0, 0.14, "square", 0.09, 280);
+        tone(1320, 0.04, 0.12, "square", 0.07, 360);
+      } else {
+        tone(960, 0, 0.12, "square", 0.08, 260);
+      }
+    },
+    playExplosion: function (big) {
+      tone(big ? 140 : 190, 0, big ? 0.42 : 0.22, "sawtooth", big ? 0.13 : 0.09, 32);
+      tone(big ? 95 : 130, 0.03, big ? 0.38 : 0.18, "triangle", big ? 0.12 : 0.08, 24);
+      if (big) tone(420, 0.08, 0.28, "square", 0.06, 60);
+    },
+    playMisfire: function () {
+      tone(280, 0, 0.08, "sawtooth", 0.08, 170);
+      tone(190, 0.07, 0.1, "square", 0.07, 120);
+    },
+    playDamage: function () {
+      tone(170, 0, 0.26, "sawtooth", 0.12, 55);
+      tone(120, 0.06, 0.24, "square", 0.09, 42);
+    },
+    playPickup: function () {
+      [659, 880, 1175, 1568].forEach(function (f, i) {
+        tone(f, i * 0.045, 0.09, "square", 0.07);
+      });
+    },
+    playBossWarn: function () {
+      [0, 0.22, 0.44].forEach(function (off) {
+        tone(440, off, 0.14, "sawtooth", 0.09, 310);
+      });
+    },
+    playEmp: function () {
+      tone(1500, 0, 0.35, "sine", 0.11, 180);
+      tone(900, 0.05, 0.3, "triangle", 0.09, 120);
+      tone(1760, 0.25, 0.15, "square", 0.06);
+    },
     playRoundClear: function (stars) {
       var melody = [523, 659, 784, 1047, 784, 1047, 1319];
       var n = 4 + (stars || 1) * 1;

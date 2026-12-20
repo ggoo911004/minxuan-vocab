@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室 v1.0.4</title>
+  <title>旻軒的英文單字練習室 v1.1.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.0.4" />
+  <link rel="stylesheet" href="styles.css?v=1.1.0" />
 </head>
 <body>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
@@ -23,14 +23,15 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.0.4</button>
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.0</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
     </header>
 
     <nav class="main-nav" aria-label="主要分頁">
-      <button type="button" class="nav-tab is-active" data-tab="play" id="tabPlay">🎮 開始遊戲</button>
+      <button type="button" class="nav-tab is-active" data-tab="arcade" id="tabArcade">🔫 街機射擊</button>
+      <button type="button" class="nav-tab" data-tab="play" id="tabPlay">📝 經典練習</button>
       <button type="button" class="nav-tab" data-tab="vocab" id="tabVocab">📚 字彙庫與清單</button>
       <button type="button" class="nav-tab" data-tab="board" id="tabBoard">🏆 排行榜</button>
     </nav>
@@ -42,8 +43,177 @@
       <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="statAccuracy">—</strong></div>
     </section>
 
-    <!-- ================= 開始遊戲 ================= -->
-    <main id="viewPlay" class="view">
+    <!-- ================= 街機射擊（預設主模式） ================= -->
+    <main id="viewArcade" class="view">
+      <!-- 射擊設定畫面 -->
+      <section id="arcScreenSetup" class="panel">
+        <div class="arc-hero-banner">
+          <div class="arc-hero-title">⚡ CYBER RUNNER // 賽博霓虹射擊</div>
+          <p class="arc-hero-sub">邊奔跑邊打字蓄力 → 按 <strong>Enter</strong> 轟爆敵人衝刺！3 連擊升級雙管雷射、6 連擊過載巨砲（對 BOSS 雙倍傷害）、集滿能量開 <strong>EMP</strong> 凍結全場，打怪還會隨機掉補血／護盾／緩速！</p>
+        </div>
+
+        <h2 class="panel-title">1. 選擇戰鬥模式與速度</h2>
+        <div class="seg-row">
+          <button type="button" class="seg-btn is-active" id="arcModeStage" data-arcmode="stage">🎯 關卡闖關（打倒魔王過關）</button>
+          <button type="button" class="seg-btn" id="arcModeEndless" data-arcmode="endless">♾️ 無盡生存（波次衝高分）</button>
+        </div>
+        <div class="field-row" id="arcStageSizeRow">
+          <label for="arcStageSize">本關規模</label>
+          <select id="arcStageSize" class="input">
+            <option value="10">10 題（7 隻前鋒＋關底 3 血魔王）</option>
+            <option value="15">15 題（12 隻前鋒＋關底 3 血魔王）</option>
+            <option value="20">20 題（17 隻前鋒＋關底 3 血魔王）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>敵人逼近速度</label>
+          <div class="seg-row arc-speed-row">
+            <button type="button" class="seg-btn" id="arcSpeedSlow" data-arcspeed="slow">🐢 悠閒</button>
+            <button type="button" class="seg-btn is-active" id="arcSpeedNormal" data-arcspeed="normal">⚡ 標準</button>
+            <button type="button" class="seg-btn" id="arcSpeedFast" data-arcspeed="fast">🔥 極速</button>
+          </div>
+        </div>
+
+        <h2 class="panel-title">2. 選擇難度</h2>
+        <div class="diff-grid">
+          <button type="button" class="diff-card" data-arcdiff="easy" id="arcDiffEasy">
+            <span class="diff-name">簡單</span>
+            <span class="diff-demo">a _ p _ e</span>
+            <span class="diff-desc">頭尾＋隨機中間字母</span>
+          </button>
+          <button type="button" class="diff-card is-active" data-arcdiff="medium" id="arcDiffMedium">
+            <span class="diff-name">中等</span>
+            <span class="diff-demo">a _ _ _ e</span>
+            <span class="diff-desc">只有頭尾字母</span>
+          </button>
+          <button type="button" class="diff-card" data-arcdiff="hard" id="arcDiffHard">
+            <span class="diff-name">困難</span>
+            <span class="diff-demo">_ _ _ _ _</span>
+            <span class="diff-desc">只有底線字數提示</span>
+          </button>
+        </div>
+
+        <h2 class="panel-title">3. 選擇彈藥字庫（共用全站 4,500 字）</h2>
+        <div id="arcLevelGroups" class="level-groups"></div>
+        <div class="field-row">
+          <label for="arcSourceSelect">出題來源</label>
+          <select id="arcSourceSelect" class="input">
+            <option value="filter">依上方已勾選分級</option>
+            <option value="picked">只打「字彙庫」已勾選單字</option>
+            <option value="wrong">只打「錯題本」復仇戰</option>
+          </select>
+        </div>
+
+        <div class="audio-opts">
+          <label class="check"><input type="checkbox" id="arcRequireCorrection" checked /> 撞擊扣血時須重打反擊訂正</label>
+          <label class="check"><input type="checkbox" id="arcAutoSpeakOnLoad" /> 出題自動朗讀</label>
+          <label class="check"><input type="checkbox" id="arcAutoSpeak" /> 擊破自動朗讀</label>
+        </div>
+
+        <div class="setup-footer">
+          <div class="match-box">符合彈藥庫：<strong id="arcMatchCount">0</strong> 字</div>
+          <button type="button" class="btn btn-primary btn-big" id="btnArcStart">🔫 開始出擊</button>
+        </div>
+        <p class="setup-hint" id="arcStartHint"></p>
+      </section>
+
+      <!-- 射擊實戰畫面 -->
+      <section id="arcScreenGame" class="panel hidden">
+        <div class="arc-hud">
+          <div class="arc-hud-pill arc-hp-pill">
+            <span>HP</span>
+            <strong id="arcHudHp">❤️❤️❤️</strong>
+          </div>
+          <div class="arc-hud-pill">
+            <span>SCORE</span>
+            <strong id="arcHudScore">0</strong>
+          </div>
+          <div class="arc-hud-pill">
+            <span id="arcHudWeapon">LV.1 電漿</span>
+            <strong id="arcHudCombo">0 COMBO</strong>
+          </div>
+          <div class="arc-hud-pill arc-wave-pill">
+            <span id="arcHudSector">SECTOR 1</span>
+            <strong id="arcHudWave">1 / 10</strong>
+          </div>
+          <button type="button" class="btn btn-emp btn-sm" id="btnArcEmp" disabled title="每命中 5 題集滿可發動：凍結敵人 6 秒並揭開 2 字母（Alt+Q）">
+            <span class="emp-bar-fill" id="arcEmpFill"></span>
+            <span class="emp-bar-label" id="arcEmpText">⚡ EMP 0%</span>
+          </button>
+          <div class="arc-hud-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnArcPause" title="暫停 / 繼續">⏸</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnArcQuit">撤退</button>
+          </div>
+        </div>
+
+        <div class="arc-stage-wrap" id="arcStageWrap">
+          <canvas id="arcadeCanvas" width="840" height="230" aria-label="賽博霓虹射擊戰場"></canvas>
+          <div class="arc-buff-bar" id="arcBuffBar"></div>
+          <div class="arc-banner hidden" id="arcBanner">⚠️ WARNING: BOSS APPROACHING!</div>
+          <div class="arc-pause-mask hidden" id="arcPauseMask">
+            <div>⏸ 戰鬥暫停</div>
+            <button type="button" class="btn btn-primary" id="btnArcResume">▶ 繼續戰鬥</button>
+          </div>
+        </div>
+
+        <article class="q-card arc-q-card" id="arcQCard">
+          <div class="q-tags">
+            <span class="tag tag-pos" id="arcPos">n.</span>
+            <span class="tag" id="arcLevel">JH1</span>
+            <span class="tag" id="arcTopic">主題</span>
+            <span class="tag tag-enemy" id="arcEnemyTag">無人機</span>
+            <span class="tag" id="arcLen">5 字母</span>
+          </div>
+          <div class="q-meaning arc-meaning" id="arcMeaning">中文意思</div>
+          <div class="tiles-stage arc-tiles-stage">
+            <div class="tiles-row-label tiles-row-label-wrong hidden" id="arcTilesLabel"></div>
+            <div class="tiles" id="arcTiles" aria-label="射擊字母格"></div>
+            <div class="correction-row hidden" id="arcCorrectionRow">
+              <div class="tiles-row-label tiles-row-label-fix" id="arcCorrectionLabel">反擊訂正</div>
+              <div class="tiles" id="arcCorrectionTiles" aria-label="反擊訂正字格"></div>
+            </div>
+          </div>
+          <form id="arcForm" autocomplete="off">
+            <input type="text" id="arcInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字蓄力，按 Enter 開火！" />
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" id="btnArcFire">🔫 開火 <kbd>Enter</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnArcHint">💡 雷達 <kbd>Alt+H</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnArcSpeak">🔊 朗讀 <kbd>Alt+S</kbd></button>
+            </div>
+          </form>
+          <div class="feedback hidden" id="arcFeedback" aria-live="polite">
+            <div class="feedback-title" id="arcFeedbackTitle"></div>
+            <div class="feedback-body" id="arcFeedbackBody"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 射擊結算畫面 -->
+      <section id="arcScreenResult" class="panel hidden">
+        <h2 class="result-title" id="arcResultTitle">MISSION CLEAR!</h2>
+        <div class="stars" id="arcResultStars"></div>
+        <div class="result-grid">
+          <div class="stat"><span class="stat-label">總分</span><strong class="stat-value" id="arcResultScore">0</strong></div>
+          <div class="stat"><span class="stat-label">擊破 / 魔王</span><strong class="stat-value" id="arcResultKills">0 / 0</strong></div>
+          <div class="stat"><span class="stat-label">命中率</span><strong class="stat-value" id="arcResultAcc">0%</strong></div>
+          <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value" id="arcResultCombo">0</strong></div>
+        </div>
+        <div class="result-wrong" id="arcResultWrongList"></div>
+        <div class="submit-score" id="arcSubmitScoreBox">
+          <label for="arcResultName">玩家名稱</label>
+          <input type="text" id="arcResultName" class="input" maxlength="16" placeholder="輸入名稱上榜（Enter 送出）" />
+          <button type="button" class="btn btn-primary" id="btnArcSubmitScore">🏆 上傳雲端排行榜</button>
+        </div>
+        <p class="note hidden" id="arcSubmitScoreNote"></p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnArcPlayAgain">🔫 再戰一局</button>
+          <button type="button" class="btn btn-secondary" id="btnArcBackSetup">回戰備室</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= 經典練習 ================= -->
+    <main id="viewPlay" class="view hidden">
       <!-- 設定畫面 -->
       <section id="screenSetup" class="panel">
         <h2 class="panel-title">1. 選擇模式</h2>
@@ -300,6 +470,7 @@
         <div class="filters">
           <select id="boardStage" class="input">
             <option value="ALL">全部學制／模式</option>
+            <option value="arcade">🔫 街機射擊</option>
             <option value="daily">📅 每日挑戰</option>
             <option value="jh">國中會考</option>
             <option value="hs">高中學測</option>
@@ -324,7 +495,7 @@
       </section>
     </main>
 
-    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.0.4 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.0 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 開火／送出 ・ Alt+H 提示 ・ Alt+Q 發動 EMP ・ Alt+S 朗讀</footer>
   </div>
 
   <!-- 版本與更新日誌 -->
@@ -409,7 +580,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script defer src="config.js?v=1.0.4"></script>
+  <script defer src="config.js?v=1.1.0"></script>
   <script defer src="data/levels.js"></script>
   <script defer src="data/jh1.js"></script>
   <script defer src="data/jh2.js"></script>
@@ -422,8 +593,9 @@
   <script defer src="data/toeic3.js"></script>
   <script defer src="data/semi.js"></script>
   <script defer src="data/synonyms.js"></script>
-  <script defer src="audio.js?v=1.0.4"></script>
-  <script defer src="leaderboard.js?v=1.0.4"></script>
-  <script defer src="app.js?v=1.0.4"></script>
+  <script defer src="audio.js?v=1.1.0"></script>
+  <script defer src="leaderboard.js?v=1.1.0"></script>
+  <script defer src="app.js?v=1.1.0"></script>
+  <script defer src="arcade.js?v=1.1.0"></script>
 </body>
 </html>
