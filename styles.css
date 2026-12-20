@@ -72,6 +72,9 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 /* ----- stats ----- */
 .stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
 .stat { background: var(--panel); border: 2px solid var(--panel-border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; }
+.stat-clickable { cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.stat-clickable:hover { border-color: var(--yellow); box-shadow: 0 0 12px rgba(255,211,0,0.35); }
+.stat-clickable .stat-value { color: var(--pink); }
 .stat-label { font-size: 0.72rem; color: var(--text-dim); }
 .stat-value { font-family: var(--font-pixel); font-size: 0.95rem; color: var(--green); margin-top: 4px; }
 
@@ -246,6 +249,7 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 .warn-tag { color: var(--yellow); cursor: help; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
 .list-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.wrong-bar { padding: 8px 10px; border: 2px dashed rgba(255, 46, 151, 0.55); border-radius: 8px; background: rgba(255, 46, 151, 0.08); }
 .mini-btn { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 2px 4px; }
 
 /* ----- modal ----- */

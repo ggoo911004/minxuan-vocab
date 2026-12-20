@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.0.2 - 遊戲主程式 */
+/* 旻軒的英文單字練習室 v1.0.3 - 遊戲主程式 */
 (function () {
   "use strict";
 
@@ -16,7 +16,7 @@
   };
 
   var DIFF_NAME = { easy: "簡單", medium: "中等", hard: "困難" };
-  var DAILY_STAGE_NAME = { ALL: "全字庫", jh: "國中", hs: "高中" };
+  var DAILY_STAGE_NAME = { ALL: "全字庫", jh: "國中", hs: "高中", toeic: "多益", semi: "半導體" };
   var VOCAB_PAGE_SIZE = 50;
 
   // ------------------------------------------------------------ 工具
@@ -133,6 +133,8 @@
     var builtIn = REG.getAllBuiltInWords();
     if (stage === "jh") return builtIn.filter(function (w) { return w.level.indexOf("jh") === 0; });
     if (stage === "hs") return builtIn.filter(function (w) { return w.level.indexOf("hs") === 0; });
+    if (stage === "toeic") return builtIn.filter(function (w) { return w.level.indexOf("toeic") === 0; });
+    if (stage === "semi") return builtIn.filter(function (w) { return w.level === "semi"; });
     return builtIn;
   }
 
@@ -157,8 +159,12 @@
     if (prefs.source !== "filter" || !prefs.levels.length) return "mixed";
     var allJh = prefs.levels.every(function (id) { return id.indexOf("jh") === 0; });
     var allHs = prefs.levels.every(function (id) { return id.indexOf("hs") === 0; });
+    var allToeic = prefs.levels.every(function (id) { return id.indexOf("toeic") === 0; });
+    var allSemi = prefs.levels.every(function (id) { return id === "semi"; });
     if (allJh) return "jh";
     if (allHs) return "hs";
+    if (allToeic) return "toeic";
+    if (allSemi) return "semi";
     return "mixed";
   }
 
@@ -168,8 +174,15 @@
     if (s.indexOf("每日挑戰") !== -1) return "daily";
     var hasJh = s.indexOf("國") !== -1;
     var hasHs = s.indexOf("高") !== -1;
-    if (hasJh && !hasHs) return "jh";
-    if (hasHs && !hasJh) return "hs";
+    var hasToeic = s.indexOf("多益") !== -1;
+    var hasSemi = s.indexOf("半導體") !== -1;
+    var count = (hasJh ? 1 : 0) + (hasHs ? 1 : 0) + (hasToeic ? 1 : 0) + (hasSemi ? 1 : 0);
+    if (count === 1) {
+      if (hasJh) return "jh";
+      if (hasHs) return "hs";
+      if (hasToeic) return "toeic";
+      if (hasSemi) return "semi";
+    }
     return "mixed";
   }
 
@@ -192,8 +205,29 @@
     });
     $("statBest").textContent = String(best.score || 0);
     $("statWrongBook").textContent = String(review);
+    $("vocabWrongCount").textContent = String(review);
     $("statCorrect").textContent = String(c);
     $("statAccuracy").textContent = (c + w) ? Math.round(c / (c + w) * 100) + "%" : "—";
+    if ($("btnSetupResetWrong")) {
+      $("btnSetupResetWrong").classList.toggle("hidden", prefs.source !== "wrong" || review === 0);
+    }
+  }
+
+  function resetWrongByIds(ids) {
+    var cleared = 0;
+    ids.forEach(function (id) {
+      var s = stats[id];
+      if (s && (s.review || s.w > 0)) {
+        if (s.review) cleared++;
+        s.review = false;
+        s.w = 0;
+      }
+    });
+    saveStats();
+    renderStats();
+    renderSetup();
+    renderVocab();
+    return cleared;
   }
 
   function syncSpeedUI() {
@@ -326,6 +360,8 @@
     }
     $("startHint").textContent = hint;
     $("btnStart").disabled = n === 0;
+    var reviewCount = allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; }).length;
+    $("btnSetupResetWrong").classList.toggle("hidden", prefs.source !== "wrong" || reviewCount === 0);
   }
 
   // ------------------------------------------------------------ 遊戲流程
@@ -737,6 +773,7 @@
         "<td>" + esc(lv ? lv.badge : w.level) + "</td><td>" + esc(w.topic) + "</td>" +
         "<td>" + (s ? "✔" + (s.c || 0) + " ✘" + (s.w || 0) + (s.review ? " 📌" : "") : "—") + "</td>" +
         '<td><button type="button" class="mini-btn act-speak" title="朗讀">🔊</button>' +
+        (s && s.review ? '<button type="button" class="mini-btn act-clear-wrong" title="移出錯題本">✅</button>' : "") +
         (w.custom ? '<button type="button" class="mini-btn act-del" title="刪除">🗑</button>' : "") + "</td></tr>";
     });
     $("vocabBody").innerHTML = html || '<tr><td colspan="8" class="note">沒有符合的單字</td></tr>';
@@ -852,10 +889,14 @@
     var builtIn = REG.getAllBuiltInWords();
     var jhCount = builtIn.filter(function (w) { return w.level.indexOf("jh") === 0; }).length;
     var hsCount = builtIn.filter(function (w) { return w.level.indexOf("hs") === 0; }).length;
+    var toeicCount = builtIn.filter(function (w) { return w.level.indexOf("toeic") === 0; }).length;
+    var semiCount = builtIn.filter(function (w) { return w.level === "semi"; }).length;
     $("changelogStats").innerHTML =
       '<div class="stat"><span class="stat-label">目前版本</span><strong class="stat-value">v' + esc(CFG.VERSION) + "</strong></div>" +
       '<div class="stat"><span class="stat-label">國中會考</span><strong class="stat-value">' + jhCount + "</strong></div>" +
       '<div class="stat"><span class="stat-label">高中學測</span><strong class="stat-value">' + hsCount + "</strong></div>" +
+      '<div class="stat"><span class="stat-label">多益 TOEIC</span><strong class="stat-value">' + toeicCount + "</strong></div>" +
+      '<div class="stat"><span class="stat-label">半導體製程</span><strong class="stat-value">' + semiCount + "</strong></div>" +
       '<div class="stat"><span class="stat-label">自建單字</span><strong class="stat-value">' + customWords.length + "</strong></div>";
     $("changelogList").innerHTML = (CFG.CHANGELOG || []).map(function (c) {
       return '<div class="changelog-entry"><h3>v' + esc(c.version) + " (" + esc(c.date) + ")</h3><ul>" +
@@ -944,6 +985,11 @@
     $("tabPlay").addEventListener("click", function () { showTab("play"); });
     $("tabVocab").addEventListener("click", function () { showTab("vocab"); });
     $("tabBoard").addEventListener("click", function () { showTab("board"); });
+    $("btnStatWrongBook").addEventListener("click", function () {
+      $("vocabStatus").value = "WRONG";
+      vocabPage = 1;
+      showTab("vocab");
+    });
 
     $("btnVersion").textContent = "v" + CFG.VERSION;
     $("btnVersion").addEventListener("click", openChangelog);
@@ -1000,6 +1046,13 @@
     $("topicChips").addEventListener("click", chipHandler);
     $("posChips").addEventListener("click", chipHandler);
     $("sourceSelect").addEventListener("change", function () { prefs.source = $("sourceSelect").value; savePrefs(); updateMatch(); });
+    $("btnSetupResetWrong").addEventListener("click", function () {
+      var ids = allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; }).map(function (w) { return w.id; });
+      if (!ids.length) { toast("錯題本目前是空的"); return; }
+      if (!confirm("確定清空全部 " + ids.length + " 筆錯題？（將保留已精熟進度與最高分）")) return;
+      var n = resetWrongByIds(ids);
+      toast("🧹 已清空 " + n + " 筆錯題！");
+    });
     $("autoSpeak").addEventListener("change", function () { prefs.autoSpeak = $("autoSpeak").checked; savePrefs(); });
     $("autoSpeakOnLoad").addEventListener("change", function () { prefs.autoSpeakOnLoad = $("autoSpeakOnLoad").checked; savePrefs(); });
     $("speechRate").addEventListener("change", function () {
@@ -1051,6 +1104,12 @@
         savePicked(); $("pickedCount").textContent = String(picked.size);
       } else if (e.target.classList.contains("act-speak")) {
         AU.unlock(); if (wordById[id]) AU.speak(wordById[id].word);
+      } else if (e.target.classList.contains("act-clear-wrong")) {
+        if (stats[id]) {
+          stats[id].review = false;
+          saveStats(); renderStats(); renderVocab(); renderSetup();
+          if (wordById[id]) toast("✅ 已將「" + wordById[id].word + "」移出錯題本");
+        }
       } else if (e.target.classList.contains("act-del")) {
         if (!confirm("確定刪除這個自建單字？")) return;
         customWords = customWords.filter(function (w) { return w.id !== id; });
@@ -1114,6 +1173,25 @@
     $("btnResetStats").addEventListener("click", function () {
       if (!confirm("確定重置全部答題紀錄與錯題本？（不影響排行榜與自建單字）")) return;
       stats = {}; saveStats(); renderStats(); renderVocab(); renderSetup();
+    });
+    $("btnShowWrongOnly").addEventListener("click", function () {
+      $("vocabStatus").value = $("vocabStatus").value === "WRONG" ? "ALL" : "WRONG";
+      vocabPage = 1;
+      renderVocab();
+    });
+    $("btnResetFilteredWrong").addEventListener("click", function () {
+      var ids = vocabFiltered.filter(function (w) { return stats[w.id] && stats[w.id].review; }).map(function (w) { return w.id; });
+      if (!ids.length) { toast("目前篩選條件內沒有錯題"); return; }
+      if (!confirm("確定重置目前篩選範圍內的 " + ids.length + " 筆錯題？（保留已精熟進度）")) return;
+      var n = resetWrongByIds(ids);
+      toast("🧹 已重置篩選內 " + n + " 筆錯題！");
+    });
+    $("btnResetAllWrong").addEventListener("click", function () {
+      var ids = allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; }).map(function (w) { return w.id; });
+      if (!ids.length) { toast("錯題本目前已經是空的"); return; }
+      if (!confirm("確定清空全部 " + ids.length + " 筆錯題？（會保留各級精熟進度條與最高分）")) return;
+      var n = resetWrongByIds(ids);
+      toast("🧹 已清空全部 " + n + " 筆錯題！");
     });
 
     // 排行榜
@@ -1253,6 +1331,7 @@
     generateClueIndices: generateClueIndices,
     evaluateSubmission: function (raw, item, reveal) { return evaluateSubmission(raw, item, reveal || new Set()); },
     getAllWords: function () { return allWords; },
+    resetWrongByIds: resetWrongByIds,
     getDailyQueue: function (stage) {
       var sortedPool = getDailyPool(stage || "ALL").slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
       return shuffle(sortedPool, seededRng(todayKey() + "|" + (stage || "ALL"))).slice(0, CFG.DAILY_COUNT || 15);

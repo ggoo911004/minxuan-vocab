@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室 v1.0.2</title>
+  <title>旻軒的英文單字練習室 v1.0.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -23,7 +23,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.0.2</button>
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.0.3</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
@@ -37,7 +37,7 @@
 
     <section class="stats-strip" aria-label="學習統計">
       <div class="stat"><span class="stat-label">最高分</span><strong class="stat-value" id="statBest">0</strong></div>
-      <div class="stat"><span class="stat-label">錯題本</span><strong class="stat-value" id="statWrongBook">0</strong></div>
+      <button type="button" class="stat stat-clickable" id="btnStatWrongBook" title="點擊查看與管理錯題本"><span class="stat-label">錯題本 ▸</span><strong class="stat-value" id="statWrongBook">0</strong></button>
       <div class="stat"><span class="stat-label">累計答對</span><strong class="stat-value" id="statCorrect">0</strong></div>
       <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="statAccuracy">—</strong></div>
     </section>
@@ -68,9 +68,11 @@
           <div class="field-row">
             <label for="dailyStage">每日考題範圍</label>
             <select id="dailyStage" class="input">
-              <option value="ALL">全字庫（國中＋高中 3,000 字）</option>
+              <option value="ALL">全字庫（4,500 字）</option>
               <option value="jh">國中會考（1,200 字）</option>
               <option value="hs">高中學測（1,800 字）</option>
+              <option value="toeic">多益 TOEIC（1,200 字）</option>
+              <option value="semi">半導體製程（300 字）</option>
             </select>
           </div>
         </div>
@@ -111,11 +113,14 @@
               </div>
               <div class="adv-block">
                 <label class="adv-label" for="sourceSelect">題目來源</label>
-                <select id="sourceSelect" class="input">
-                  <option value="filter">依上方分級／主題／詞性</option>
-                  <option value="picked">只練「字彙庫」已勾選的單字</option>
-                  <option value="wrong">只練錯題本</option>
-                </select>
+                <div class="btn-row">
+                  <select id="sourceSelect" class="input">
+                    <option value="filter">依上方分級／主題／詞性</option>
+                    <option value="picked">只練「字彙庫」已勾選的單字</option>
+                    <option value="wrong">只練錯題本</option>
+                  </select>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnSetupResetWrong">🧹 重置全部錯題本</button>
+                </div>
               </div>
             </div>
           </details>
@@ -233,6 +238,12 @@
           <button type="button" class="btn btn-secondary btn-sm" id="btnLoadList">載入</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnDeleteList">刪除清單</button>
         </div>
+        <div class="list-bar wrong-bar">
+          <span>📌 錯題本：<strong id="vocabWrongCount">0</strong> 字（重置錯題保留精熟進度）</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnShowWrongOnly">只看錯題</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnResetFilteredWrong">🧹 重置篩選內錯題</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnResetAllWrong">🗑 清空全部錯題本</button>
+        </div>
         <div class="table-wrap">
           <table class="vocab-table">
             <thead><tr><th></th><th>單字</th><th>詞性</th><th>中文</th><th>分級</th><th>主題</th><th>紀錄</th><th></th></tr></thead>
@@ -282,6 +293,8 @@
             <option value="daily">📅 每日挑戰</option>
             <option value="jh">國中會考</option>
             <option value="hs">高中學測</option>
+            <option value="toeic">💼 多益 TOEIC</option>
+            <option value="semi">🔬 半導體製程</option>
             <option value="mixed">混合／自訂</option>
           </select>
           <select id="boardDiff" class="input">
@@ -301,7 +314,7 @@
       </section>
     </main>
 
-    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.0.2 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.0.3 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
   </div>
 
   <!-- 版本與更新日誌 -->
@@ -389,6 +402,10 @@
   <script defer src="data/hs1.js"></script>
   <script defer src="data/hs2.js"></script>
   <script defer src="data/hs3.js"></script>
+  <script defer src="data/toeic1.js"></script>
+  <script defer src="data/toeic2.js"></script>
+  <script defer src="data/toeic3.js"></script>
+  <script defer src="data/semi.js"></script>
   <script defer src="data/synonyms.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="leaderboard.js"></script>
