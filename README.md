@@ -1,22 +1,15 @@
-# 旻軒的英文單字練習室 `v1.0.3`
+# 旻軒的英文單字練習室 `v1.0.4`
 
-純靜態前端（HTML / CSS / JS）復古街機風英文單字拼字練習網頁遊戲，免建置工具，直接雙擊 `index.html` 或推送到 GitHub Pages 即可遊玩。
+純靜態前端（HTML / CSS / JS）復古街機風英文單字拼字練習網頁遊戲，內建 **4,500 字零重複字庫**，免建置工具，雙擊 `index.html` 或推上 GitHub Pages 即可遊玩。
 
-## v1.0.3 更新亮點（總字庫突破 4,500 字，全站零重複）
+## v1.0.4 更新亮點
 
-- **💼 多益 TOEIC 1,200 字（依證書分數分 3 級）**
-  - **多益綠證 550+（400 字）**：職場日常、商務書信、預約與出差基礎
-  - **多益藍證 750+（400 字）**：會議簡報、財務採購、人資招募與行銷核心
-  - **多益金證 860+（400 字）**：高階合約法務、經濟金融與供應鏈營運
-- **🔬 半導體製程專區 300 字**
-  - 涵蓋前段晶圓製程（黃光微影／蝕刻／薄膜沉積／擴散離子佈植／CMP）、無塵室機台、良率量測與後段封裝測試術語。
-- **🧹 完整錯題重置工具（保留精熟進度）**
-  - 支援「清空全部錯題本」、「只重置目前篩選範圍內的錯題」以及在字彙庫列表「單筆移出錯題（✅）」——皆**保留各級已答對的精熟進度條與最高分**。
-  - 點擊頂部「**錯題本 ▸**」統計卡可直接跳至錯題篩選列表。
-- **每日挑戰／排行榜／同義字同步升級**
-  - 每日挑戰與排行榜學制篩選同步加入「多益 TOEIC」與「半導體製程」，並大幅擴充商務與半導體專業同義詞群組。
+- **✏️ 答錯強制重打訂正（預設開啟，可在設定中自由開關）**：答錯或跳過後，必須照著正確拼字完整重打一次按 `Enter` 才能進下一題，上方字格同步顯示引導輪廓（打對亮綠、打錯亮紅），大幅強化拼字記憶！
+- **🔍 超高對比訂正對照區**：放大字體以方塊逐字對照「你的拼法 vs 正確拼字」，一眼看出哪個字母拼錯（紅底白字）、漏打（黃色虛線 `?`）或多打（刪除線）。
+- **🌐 跨裝置雲端排行榜完整修復（Firebase Realtime Database）**：修復雲端跨裝置踢除玩家、清空榜單與同步封鎖名單，管理員面板新增「🔌 測試連線」與「📋 複製 config.js」按鈕。
+- **🏆 排行榜操作優化**：輸入玩家名稱按 `Enter` 直接上傳、上傳後自動顯示最新紀錄，未達上榜條件時清楚提示原因。
 
-## 內建字庫總覽（共 4,500 字，跨分級零重複）
+## 內建字庫總覽（共 4,500 字，全站零重複）
 
 | 分組 | 分級 | 字數 | 資料檔 |
 | --- | --- | --- | --- |
@@ -25,42 +18,69 @@
 | 多益 TOEIC | 綠證 550+／藍證 750+／金證 860+ | 400 × 3 = 1,200 字 | `data/toeic1.js`～`toeic3.js` |
 | 專業領域 | 半導體製程專區 | 300 字 | `data/semi.js` |
 
+---
+
+## 3 分鐘啟用「跨手機／朋友共用」免費 Firebase 雲端排行榜
+
+GitHub Pages 本身沒有後端資料庫，預設為「本機模式（只存在自己這台裝置）」。只要照下面步驟建立免費的 Firebase Realtime Database 並把網址填進 `config.js`，所有手機、電腦與朋友打開網址就會自動共用同一張即時排行榜！
+
+1. **建立免費 Firebase 專案**
+   - 用 Google 帳號登入 [Firebase Console](https://console.firebase.google.com/) → 點 **建立專案**（例如命名 `minxuan-vocab`）→ Google Analytics 可關閉 → 建立完成。
+2. **開啟 Realtime Database**
+   - 左側選單點 **建構 (Build) → Realtime Database** → 點 **建立資料庫**。
+   - 地區選 **新加坡 (`asia-southeast1`)**（台灣連線最快），安全性規則先選 **以測試模式啟動** → 啟用。
+3. **設定讀寫規則（避免 30 天後過期）**
+   - 點上方 **規則 (Rules)** 分頁，貼上以下規則後點 **發布 (Publish)**：
+     ```json
+     {
+       "rules": {
+         "leaderboard": {
+           ".read": true,
+           ".write": true
+         },
+         "config": {
+           ".read": true,
+           ".write": true
+         }
+       }
+     }
+     ```
+4. **複製資料庫網址並填入 `config.js`**
+   - 切回 **資料 (Data)** 分頁，複製最上方網址（例如 `https://minxuan-vocab-default-rtdb.asia-southeast1.firebasedatabase.app`）。
+   - 打開本機的 `config.js`，修改最下方的 `CLOUD_LEADERBOARD`：
+     ```js
+     CLOUD_LEADERBOARD: {
+       provider: "firebase",
+       endpointUrl: "https://你的資料庫網址.firebasedatabase.app",
+       apiKey: ""
+     }
+     ```
+   - 也可先在遊戲中開啟管理者面板（連點標題 5 下，預設金鑰 `minxuan-admin`）貼上網址點 **「🔌 測試連線」** 確認顯示綠色 ✅！
+5. **用 GitHub Desktop 推上 GitHub** → 之後所有人打開你的網站就自動連上同一張雲端排行榜（管理員踢人與封鎖名單也會跨裝置即時同步！）。
+
+---
+
+## 用 GitHub Desktop 上傳 `v1.0.4` 更新步驟
+
+1. **把更新後的檔案複製到你的 GitHub 專案資料夾**
+   - 打開 **GitHub Desktop** → 確認左上角 `Current repository` 是你的單字練習專案 → 點中間的 **`Show in Explorer`** 打開該資料夾。
+   - 把本機 `c:\Users\User\Documents\英文\英文互動練習\單字練習\` 裡**全部檔案與 `data` 資料夾**複製貼上進去，選 **「取代目的地中的檔案」**。
+   - 確認最外層直接看得到 `index.html`、`app.js`、`config.js`、`leaderboard.js`、`styles.css` 與 `data` 資料夾。
+2. **提交變更（Commit）**
+   - 切回 **GitHub Desktop**，左側 **Changes** 會列出這次修改的檔案。
+   - 左下角 **Summary** 欄輸入：`v1.0.4: 答錯強制重打訂正、高對比訂正視覺與雲端排行榜修復`。
+   - 點擊藍色按鈕 **`Commit to main`**。
+3. **推送上線（Push）**
+   - 點擊最上方橫條的 **`Push origin`**。
+   - 等待約 1～2 分鐘，打開你的 GitHub Pages 網址按 **`Ctrl + Shift + R`** 強制重新整理，看到右上角出現 **`v1.0.4`** 就更新完成！
+
 ## 快捷鍵
 
 | 快捷鍵 | 功能 |
 | --- | --- |
 | 直接打字 或 `/` | 自動聚焦輸入框並開始輸入（免滑鼠點擊） |
-| `Enter` | 送出答案／答完後直接進下一題 |
+| `Enter` | 送出答案／確認訂正／答完進下一題 |
 | `Alt + H` | 求救提示（多揭開 1 個字母） |
 | `Alt + S` | 朗讀目前單字 |
 | `Alt + N` | 跳過本題 |
 | `Ctrl + Shift + M` | 開啟管理者後門驗證視窗（或 3 秒內連點標題 5 下） |
-
----
-
-## 用 GitHub Desktop 上傳與更新教學（免打指令！）
-
-### 第一次設定（把 GitHub 專案同步到電腦）
-
-1. 打開 **GitHub Desktop**，登入你的 GitHub 帳號（`File → Options → Accounts`）。
-2. 點左上角 **File → Clone repository...**。
-3. 在清單中選你的單字練習 Repository，選好本機存放路徑（例如 `C:\Users\User\Documents\GitHub\<你的專案名>`），點 **Clone**。
-4. 點 GitHub Desktop 中間的 **Show in Explorer**（開啟那個 GitHub 本機資料夾）。
-5. 把目前 `c:\Users\User\Documents\英文\英文互動練習\單字練習\` 裡面的**全部檔案與 `data` 資料夾**複製進去，選擇「取代目的地中的檔案」。
-   - **重要確認**：打開該 GitHub 資料夾最外層，應該直接看到 `index.html`、`app.js`、`styles.css` 和一個 `data` 資料夾（不要多包一層 `單字練習` 資料夾！）。
-6. 回到 **GitHub Desktop**，左側會自動列出這次所有新增（綠 `+`）與修改（黃點）的檔案（包含 `data/toeic1.js`～`toeic3.js`、`data/semi.js` 等）。
-7. 在左下角 **Summary** 欄輸入：`v1.0.3: 新增多益1200字、半導體300字與錯題重置功能`。
-8. 點藍色按鈕 **Commit to main**。
-9. 點最上方橫條的 **Push origin**（把檔案推上 GitHub）。
-10. 等約 1～2 分鐘，打開你的 GitHub Pages 網址並按 **`Ctrl + Shift + R`** 強制重新整理，看到右上角出現 **`v1.0.3`** 就更新成功！
-
-### 以後改版（例如未來 v1.0.4）超簡單 3 步驟
-
-1. 把新改好的檔案複製覆蓋到 GitHub Desktop 的專案資料夾（或之後直接請我在那個資料夾改）。
-2. 打開 GitHub Desktop → 左下角填版本說明 → 點 **Commit to main**。
-3. 點上方 **Push origin**，完成！
-
-## 管理者後門
-
-- **觸發方式**：3 秒內連點主標題「**旻軒的英文單字練習室**」5 下，或按 `Ctrl + Shift + M`。
-- **預設金鑰**：`minxuan-admin`（以 SHA-256 雜湊驗證，登入後可改名稱、改金鑰、踢除／封鎖違規玩家、設定 Firebase / Google Apps Script 雲端排行榜）。

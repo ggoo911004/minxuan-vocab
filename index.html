@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室 v1.0.3</title>
+  <title>旻軒的英文單字練習室 v1.0.4</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -23,7 +23,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.0.3</button>
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.0.4</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
@@ -127,6 +127,7 @@
         </div>
 
         <div class="audio-opts">
+          <label class="check"><input type="checkbox" id="requireCorrection" checked /> 答錯須重打訂正才進下一題</label>
           <label class="check"><input type="checkbox" id="autoSpeakOnLoad" /> 出題自動朗讀（聽力練習）</label>
           <label class="check"><input type="checkbox" id="autoSpeak" /> 答完自動朗讀</label>
           <label class="check">
@@ -198,9 +199,10 @@
         <div class="result-wrong" id="resultWrongList"></div>
         <div class="submit-score" id="submitScoreBox">
           <label for="resultName">玩家名稱</label>
-          <input type="text" id="resultName" class="input" maxlength="16" placeholder="輸入名稱上榜" />
+          <input type="text" id="resultName" class="input" maxlength="16" placeholder="輸入名稱上榜（Enter 送出）" />
           <button type="button" class="btn btn-primary" id="btnSubmitScore">🏆 上傳排行榜</button>
         </div>
+        <p class="note hidden" id="submitScoreNote"></p>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" id="btnPlayAgain">再玩一次</button>
           <button type="button" class="btn btn-secondary" id="btnBackSetup">回設定</button>
@@ -287,6 +289,7 @@
     <main id="viewBoard" class="view hidden">
       <section class="panel">
         <h2 class="panel-title">🏆 排行榜 <span class="note" id="boardMode"></span></h2>
+        <p class="cloud-notice" id="boardCloudNotice"></p>
         <div class="filters">
           <select id="boardStage" class="input">
             <option value="ALL">全部學制／模式</option>
@@ -314,7 +317,7 @@
       </section>
     </main>
 
-    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.0.3 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.0.4 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 送出／下一題 ・ Alt+H 提示 ・ Alt+S 朗讀 ・ Alt+N 跳過</footer>
   </div>
 
   <!-- 版本與更新日誌 -->
@@ -369,15 +372,20 @@
           <div class="chip-row" id="banKwList"></div>
         </div>
         <div class="adm-block">
-          <h3>雲端排行榜（選用）</h3>
+          <h3>雲端排行榜（跨手機／電腦共用）</h3>
           <select id="cloudProvider" class="input input-sm">
-            <option value="local">本機（預設）</option>
-            <option value="firebase">Firebase Realtime Database</option>
+            <option value="local">本機（預設，僅存此裝置）</option>
+            <option value="firebase">Firebase Realtime Database（推薦）</option>
             <option value="gas">Google Apps Script</option>
           </select>
-          <input type="text" id="cloudUrl" class="input input-sm" placeholder="端點網址" />
-          <input type="text" id="cloudKey" class="input input-sm" placeholder="API key / auth（選填）" />
-          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveCloud">儲存雲端設定</button>
+          <input type="text" id="cloudUrl" class="input input-sm" placeholder="Firebase 網址（https://xxx.firebasedatabase.app）" />
+          <input type="text" id="cloudKey" class="input input-sm" placeholder="API key / auth（一般留空）" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveCloud">儲存設定</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnTestCloud">🔌 測試連線</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCloudConfig">📋 複製 config.js</button>
+          </div>
+          <p class="note" id="cloudTestMsg"></p>
         </div>
         <div class="adm-block">
           <h3>排行榜資料</h3>

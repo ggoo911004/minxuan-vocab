@@ -205,10 +205,15 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 .tile.is-cursor { border-color: var(--yellow); animation: blink 1s steps(2) infinite; }
 .tile.is-correct { color: var(--green); border-color: var(--green); box-shadow: 0 0 10px rgba(57,255,20,0.5); }
 .tile.is-wrong { color: var(--red); border-color: var(--red); }
+.tile.is-guide { color: rgba(255, 211, 0, 0.45); border-color: rgba(255, 211, 0, 0.6); border-style: dashed; background: #1a1400; }
 
 .answer-input {
-  width: min(420px, 100%); text-align: center; background: #05060f; border: 3px solid var(--panel-border); border-radius: 8px;
+  width: min(440px, 100%); text-align: center; background: #05060f; border: 3px solid var(--panel-border); border-radius: 8px;
   padding: 12px; font-family: var(--font-pixel); font-size: 1rem; color: var(--cyan); letter-spacing: 2px;
+}
+.answer-input.is-correcting {
+  border-color: var(--yellow); color: var(--yellow); background: #1c1500;
+  box-shadow: 0 0 18px rgba(255, 211, 0, 0.55);
 }
 .q-card .btn-row { justify-content: center; }
 
@@ -221,9 +226,42 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 .feedback.is-bad .feedback-title { color: var(--red); }
 .feedback.is-info .feedback-title { color: var(--yellow); }
 .feedback-body { margin-bottom: 10px; }
-.feedback-body .diff-line { font-family: var(--font-pixel); font-size: 0.8rem; letter-spacing: 3px; margin: 6px 0; word-break: break-all; }
+.feedback-body .diff-line { font-family: var(--font-ui); font-size: 1.15rem; font-weight: 700; letter-spacing: 2px; margin: 6px 0; word-break: break-all; }
 .diff-ok { color: var(--green); }
 .diff-bad { color: var(--red); text-decoration: underline; }
+
+/* 高對比答錯訂正面板 */
+.correction-box {
+  background: #0d1026; border: 2px solid var(--yellow); border-left: 6px solid var(--yellow);
+  border-radius: 8px; padding: 14px; margin: 8px 0 12px;
+}
+.corr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.corr-label { font-size: 0.85rem; font-weight: 700; color: var(--text-dim); min-width: 76px; }
+.corr-chars { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.corr-ch {
+  display: inline-grid; place-items: center; min-width: 30px; height: 34px; padding: 0 6px;
+  border-radius: 6px; font-family: var(--font-ui); font-size: 1.25rem; font-weight: 700;
+  text-transform: lowercase; letter-spacing: 0;
+}
+.corr-ch.c-ok { background: rgba(57, 255, 20, 0.16); border: 2px solid var(--green); color: var(--green); }
+.corr-ch.c-bad { background: #d92626; border: 2px solid #ff9494; color: #ffffff; text-decoration: underline; box-shadow: 0 0 8px rgba(255,77,77,0.55); }
+.corr-ch.c-miss { background: rgba(255, 211, 0, 0.18); border: 2px dashed var(--yellow); color: var(--yellow); }
+.corr-ch.c-extra { background: rgba(255, 46, 151, 0.25); border: 2px solid var(--pink); color: #ffb3d9; text-decoration: line-through; }
+.corr-target {
+  font-family: var(--font-ui); font-size: 1.75rem; font-weight: 700; color: var(--green);
+  letter-spacing: 2px; text-shadow: 0 0 12px rgba(57, 255, 20, 0.45);
+}
+.corr-meaning { font-size: 0.95rem; color: var(--text); }
+.corr-prompt {
+  margin-top: 10px; padding: 10px 12px; border-radius: 6px;
+  background: rgba(255, 211, 0, 0.14); border: 2px solid var(--yellow);
+  color: var(--yellow); font-weight: 700; font-size: 0.95rem;
+}
+.cloud-notice {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 0.86rem;
+  border: 1px solid var(--panel-border); background: #0a0c22; color: var(--text-dim);
+}
+.cloud-notice.is-cloud { border-color: var(--green); color: var(--green); background: rgba(57,255,20,0.08); }
 
 .shake { animation: shake 0.4s; }
 .flash-good { animation: flashGood 0.5s; }

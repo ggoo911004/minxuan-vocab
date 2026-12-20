@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.0.3 - 遊戲主程式 */
+/* 旻軒的英文單字練習室 v1.0.4 - 遊戲主程式 */
 (function () {
   "use strict";
 
@@ -84,7 +84,7 @@
   // ------------------------------------------------------------ 狀態
   var prefs = Object.assign({
     mode: "challenge", roundSize: 10, dailyStage: "ALL", difficulty: "medium", levels: ["jh1"],
-    topics: [], pos: [], source: "filter", autoSpeak: false, autoSpeakOnLoad: false, speechRate: 0.9, playerName: ""
+    topics: [], pos: [], source: "filter", requireCorrection: true, autoSpeak: false, autoSpeakOnLoad: false, speechRate: 0.9, playerName: ""
   }, load(KEYS.PREFS, {}));
   var stats = load(KEYS.STATS, {});
   var picked = new Set(load(KEYS.PICKED, []));
@@ -326,6 +326,7 @@
     renderChips("topicChips", REG.TOPICS, prefs.topics, "topic");
     renderChips("posChips", REG.POS_LIST, prefs.pos, "pos");
     $("sourceSelect").value = prefs.source;
+    $("requireCorrection").checked = prefs.requireCorrection !== false;
     $("autoSpeak").checked = !!prefs.autoSpeak;
     $("autoSpeakOnLoad").checked = !!prefs.autoSpeakOnLoad;
     syncSpeedUI();
@@ -392,7 +393,7 @@
     var item = game.queue[game.idx];
     var clueRng = game.mode === "daily" ? seededRng(todayKey() + "|clue|" + item.id) : null;
     var reveal = generateClueIndices(item.word, game.difficulty, clueRng);
-    game.cur = { item: item, reveal: reveal, hints: 0, answered: false, retries: 0, isReview: !!(stats[item.id] && stats[item.id].review) };
+    game.cur = { item: item, reveal: reveal, hints: 0, answered: false, needsCorrection: false, retries: 0, isReview: !!(stats[item.id] && stats[item.id].review) };
 
     var lv = REG.getLevelById(item.level);
     $("qPos").textContent = item.pos;
@@ -406,8 +407,11 @@
     var input = $("answerInput");
     input.value = "";
     input.readOnly = false;
+    input.classList.remove("is-correcting");
+    input.placeholder = "直接打字作答（或按 / 聚焦），Enter 送出";
     $("feedback").classList.add("hidden");
     $("btnSubmit").disabled = false;
+    $("btnSubmit").innerHTML = '送出 <kbd>Enter</kbd>';
     $("btnHint").disabled = false;
     $("btnSkip").disabled = false;
     $("qCard").classList.remove("shake");
@@ -447,6 +451,7 @@
     var box = $("tiles");
     var size = L <= 10 ? 44 : Math.max(22, 44 - (L - 10) * 2);
     box.style.setProperty("--tile-size", size + "px");
+    var mode = answerState || (cur.needsCorrection ? "correcting" : "");
     var html = "";
     var total = Math.max(L, typed.length);
     for (var i = 0; i < total; i++) {
@@ -455,9 +460,17 @@
         cls += " is-overflow"; ch = typed[i];
       } else if (!/[A-Za-z]/.test(target[i])) {
         cls += " is-fixed"; ch = target[i];
-      } else if (answerState === "correct") {
+      } else if (mode === "correct") {
         cls += " is-correct"; ch = target[i];
-      } else if (answerState === "wrong") {
+      } else if (mode === "correcting") {
+        if (i < typed.length) {
+          cls += typed[i] === lowerTarget[i] ? " is-correct" : " is-wrong";
+          ch = typed[i];
+        } else {
+          cls += " is-guide";
+          ch = target[i];
+        }
+      } else if (mode === "wrong") {
         cls += " " + (typed[i] === lowerTarget[i] ? "is-correct" : "is-wrong");
         ch = typed[i] || target[i];
       } else if (i < typed.length) {
@@ -469,7 +482,7 @@
       } else {
         cls += " is-empty"; ch = "_";
       }
-      if (!answerState && i === typed.length && i < L && !cur.answered) cls += " is-cursor";
+      if ((mode === "" || mode === "correcting") && i === typed.length && i < L && !cur.answered) cls += " is-cursor";
       html += '<span class="' + cls + '">' + esc(ch) + "</span>";
     }
     box.innerHTML = html;
@@ -545,10 +558,83 @@
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
+  function buildCorrectionHtml(rawInput, item, skipped, needsRetype) {
+    var target = item.word;
+    var t = target.toLowerCase();
+    var inp = String(rawInput || "").trim().toLowerCase();
+    var userRow = "";
+    if (!skipped) {
+      var maxLen = Math.max(inp.length, t.length);
+      var pills = "";
+      for (var i = 0; i < maxLen; i++) {
+        if (i >= t.length) {
+          pills += '<span class="corr-ch c-extra" title="多打的字母">' + esc(inp[i]) + "</span>";
+        } else if (i >= inp.length) {
+          pills += '<span class="corr-ch c-miss" title="漏打的字母">?</span>';
+        } else if (inp[i] === t[i]) {
+          pills += '<span class="corr-ch c-ok">' + esc(inp[i]) + "</span>";
+        } else {
+          pills += '<span class="corr-ch c-bad" title="拼錯（應為 ' + esc(target[i]) + '）">' + esc(inp[i]) + "</span>";
+        }
+      }
+      userRow = '<div class="corr-row"><span class="corr-label">你的拼法</span><div class="corr-chars">' + pills + "</div></div>";
+    }
+    var ansRow = '<div class="corr-row"><span class="corr-label">正確拼字</span><span class="corr-target">' + esc(target) + '</span><span class="corr-meaning">（' + esc(item.pos) + "）" + esc(item.meaning) + "</span></div>";
+    var promptRow = needsRetype
+      ? '<div class="corr-prompt">✏️ 訂正過關：請照著上方正確拼字，在輸入框完整重打「' + esc(target) + "」按 Enter 進入下一題！</div>"
+      : "";
+    return '<div class="correction-box">' + userRow + ansRow + promptRow + "</div>";
+  }
+
+  function enterCorrectionMode(item, rawInput, skipped) {
+    var cur = game.cur;
+    cur.needsCorrection = true;
+    cur.answered = false;
+    var inp = $("answerInput");
+    inp.readOnly = false;
+    inp.value = "";
+    inp.classList.add("is-correcting");
+    inp.placeholder = "請重打正確單字：" + item.word;
+    $("btnSubmit").innerHTML = '確認訂正 <kbd>Enter</kbd>';
+    $("btnHint").disabled = true;
+    $("btnSkip").disabled = true;
+    renderTiles("correcting");
+    showFeedback("is-bad", skipped ? "⏭ 已跳過 — 請重打訂正" : "✘ 答錯了 — 請重打訂正",
+      buildCorrectionHtml(rawInput, item, skipped, true) + relatedSynonymsHtml(item), false);
+    focusInput();
+  }
+
   function submitAnswer() {
     if (!game || !game.cur) return;
     if (game.cur.answered) { nextQuestion(); return; }
     var cur = game.cur, item = cur.item;
+
+    // 強制訂正重打模式
+    if (cur.needsCorrection) {
+      var typed = $("answerInput").value.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!typed) { focusInput(); return; }
+      if (typed === item.word.toLowerCase()) {
+        cur.needsCorrection = false;
+        cur.answered = true;
+        var inpOk = $("answerInput");
+        inpOk.readOnly = true;
+        inpOk.classList.remove("is-correcting");
+        AU.playCorrect(1);
+        renderTiles("correct");
+        $("qCard").classList.remove("flash-good"); void $("qCard").offsetWidth; $("qCard").classList.add("flash-good");
+        toast("✅ 訂正完成！");
+        var finishedCur = cur;
+        setTimeout(function () { if (game && game.cur === finishedCur) nextQuestion(); }, 220);
+      } else {
+        AU.playWrong();
+        $("qCard").classList.remove("shake"); void $("qCard").offsetWidth; $("qCard").classList.add("shake");
+        toast("還沒拼對喔！請照著重打：" + item.word, true);
+        var inpRetry = $("answerInput");
+        inpRetry.focus(); inpRetry.select();
+      }
+      return;
+    }
+
     var res = evaluateSubmission($("answerInput").value, item, cur.reveal);
     if (res.status === "empty") { focusInput(); return; }
 
@@ -563,15 +649,15 @@
       return;
     }
 
-    cur.answered = true;
+    var ok = res.status === "correct" || res.status === "synonym_correct";
+    var synHtml = relatedSynonymsHtml(item);
     game.answered++;
-    $("answerInput").readOnly = true;
     $("btnHint").disabled = true;
     $("btnSkip").disabled = true;
 
-    var ok = res.status === "correct" || res.status === "synonym_correct";
-    var synHtml = relatedSynonymsHtml(item);
     if (ok) {
+      cur.answered = true;
+      $("answerInput").readOnly = true;
       var pts = awardPoints();
       game.score += pts;
       game.correct++;
@@ -588,53 +674,54 @@
       var comboTxt = !cur.hints && game.combo >= 2 ? "<div>🔥 " + game.combo + " COMBO!</div>" : (cur.hints ? "<div>（使用提示，不累加連擊）</div>" : "");
       showFeedback("is-good", title,
         "<div><b>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + extra + comboTxt + synHtml, true);
+      updateHud();
+      if (prefs.autoSpeak) AU.speak(item.word);
+      focusInput();
     } else {
       game.combo = 0;
       game.wrongItems.push(item);
       recordStat(item, false);
       AU.playWrong();
       $("qCard").classList.remove("shake"); void $("qCard").offsetWidth; $("qCard").classList.add("shake");
-      renderTiles("wrong");
-      showFeedback("is-bad", "✘ 答錯了",
-        "<div>你的答案：" + diffLine(res.input, item.word) + "</div>" +
-        "<div>正確答案：<b class='diff-line diff-ok'>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + synHtml, true);
+      updateHud();
+      if (prefs.autoSpeak) AU.speak(item.word);
+      if (prefs.requireCorrection !== false) {
+        enterCorrectionMode(item, res.input, false);
+      } else {
+        cur.answered = true;
+        $("answerInput").readOnly = true;
+        renderTiles("wrong");
+        showFeedback("is-bad", "✘ 答錯了", buildCorrectionHtml(res.input, item, false, false) + synHtml, true);
+        focusInput();
+      }
     }
-    updateHud();
-    if (prefs.autoSpeak) AU.speak(item.word);
-    focusInput();
-  }
-
-  function diffLine(input, target) {
-    var t = target.toLowerCase();
-    var out = "<span class='diff-line'>";
-    for (var i = 0; i < input.length; i++) {
-      out += "<span class='" + (input[i] === t[i] ? "diff-ok" : "diff-bad") + "'>" + esc(input[i]) + "</span>";
-    }
-    return out + "</span>";
   }
 
   function skipQuestion() {
-    if (!game || !game.cur || game.cur.answered) return;
+    if (!game || !game.cur || game.cur.answered || game.cur.needsCorrection) return;
     var item = game.cur.item;
-    game.cur.answered = true;
     game.answered++;
     game.combo = 0;
     game.wrongItems.push(item);
     recordStat(item, false);
     AU.playWrong();
-    $("answerInput").readOnly = true;
-    $("btnHint").disabled = true;
-    $("btnSkip").disabled = true;
-    renderTiles("correct");
-    showFeedback("is-bad", "⏭ 已跳過",
-      "<div>答案：<b class='diff-line diff-ok'>" + esc(item.word) + "</b> （" + esc(item.pos) + "）" + esc(item.meaning) + "</div>" + relatedSynonymsHtml(item), true);
     updateHud();
     if (prefs.autoSpeak) AU.speak(item.word);
-    focusInput();
+    if (prefs.requireCorrection !== false) {
+      enterCorrectionMode(item, "", true);
+    } else {
+      game.cur.answered = true;
+      $("answerInput").readOnly = true;
+      $("btnHint").disabled = true;
+      $("btnSkip").disabled = true;
+      renderTiles("correct");
+      showFeedback("is-bad", "⏭ 已跳過", buildCorrectionHtml("", item, true, false) + relatedSynonymsHtml(item), true);
+      focusInput();
+    }
   }
 
   function useHint() {
-    if (!game || !game.cur || game.cur.answered) return;
+    if (!game || !game.cur || game.cur.answered || game.cur.needsCorrection) return;
     var cur = game.cur, t = cur.item.word;
     var candidates = [];
     for (var i = 0; i < t.length; i++) if (/[A-Za-z]/.test(t[i]) && !cur.reveal.has(i)) candidates.push(i);
@@ -694,6 +781,15 @@
 
     var canSubmit = isTimedStage && completed && total >= 5;
     $("submitScoreBox").classList.toggle("hidden", !canSubmit);
+    var noteEl = $("submitScoreNote");
+    if (canSubmit) {
+      noteEl.classList.add("hidden");
+    } else {
+      noteEl.classList.remove("hidden");
+      if (!isTimedStage) noteEl.textContent = "💡 「無盡練習」為自由背誦模式；完成 5 題以上的「闖關挑戰」或「每日挑戰」即可上傳排行榜！";
+      else if (!completed) noteEl.textContent = "💡 提前結束的回合不計入排行榜，完成整個回合即可上榜！";
+      else noteEl.textContent = "💡 單回合需至少完成 5 題才可上傳排行榜。";
+    }
     $("btnSubmitScore").disabled = false;
     $("resultName").value = prefs.playerName || "";
     showScreen("result");
@@ -711,9 +807,16 @@
       playerName: chk.name, score: game.score, accuracy: game.accuracy, correctCount: game.correct,
       totalCount: game.answered, maxCombo: game.maxCombo, difficulty: game.difficulty,
       stage: game.stage, scopeLabel: game.scope, avgMsPerQuestion: Math.round(game.elapsed / Math.max(1, game.answered))
-    }).then(function () {
+    }).then(function (saved) {
       game.submitted = true;
-      toast("🏆 已上傳排行榜！");
+      if (saved && saved._cloudSynced === false) {
+        toast("⚠️ 雲端上傳失敗（" + (saved._cloudError || "請檢查設定") + "），已暫存本機排行榜", true);
+      } else {
+        toast(LB.isCloudEnabled() ? "🏆 已同步上傳至雲端排行榜！" : "🏆 已上傳本機排行榜！");
+      }
+      // 重設排行榜篩選確保立刻看到剛上傳的成績
+      $("boardStage").value = "ALL";
+      $("boardDiff").value = "ALL";
       showTab("board");
     }).catch(function (err) {
       $("btnSubmitScore").disabled = false;
@@ -860,7 +963,12 @@
   // ------------------------------------------------------------ 排行榜
   function renderBoard() {
     var cloud = LB.isCloudEnabled();
-    $("boardMode").textContent = cloud ? "（雲端）" : "（本機）";
+    $("boardMode").textContent = cloud ? "（雲端同步）" : "（本機模式）";
+    var notice = $("boardCloudNotice");
+    notice.classList.toggle("is-cloud", cloud);
+    notice.textContent = cloud
+      ? "🌐 雲端排行榜已啟用：所有手機、電腦與朋友皆共用此即時榜單！"
+      : "💻 目前為本機排行榜（僅儲存在這台裝置）。若要讓不同手機與朋友共用榜單，請依 README 教學建立免費 Firebase 網址並填入 config.js。";
     document.querySelectorAll(".admin-col").forEach(function (el) { el.classList.toggle("hidden", !isAdmin); });
     $("boardBody").innerHTML = '<tr><td colspan="9" class="note">載入中…</td></tr>';
     LB.fetchEntries().then(function (list) {
@@ -975,6 +1083,7 @@
     $("cloudProvider").value = c.provider || "local";
     $("cloudUrl").value = c.endpointUrl || "";
     $("cloudKey").value = c.apiKey || "";
+    $("cloudTestMsg").textContent = "";
     $("newKeyInput").value = "";
     renderBanLists();
     $("adminPanelModal").classList.remove("hidden");
@@ -1053,6 +1162,7 @@
       var n = resetWrongByIds(ids);
       toast("🧹 已清空 " + n + " 筆錯題！");
     });
+    $("requireCorrection").addEventListener("change", function () { prefs.requireCorrection = $("requireCorrection").checked; savePrefs(); });
     $("autoSpeak").addEventListener("change", function () { prefs.autoSpeak = $("autoSpeak").checked; savePrefs(); });
     $("autoSpeakOnLoad").addEventListener("change", function () { prefs.autoSpeakOnLoad = $("autoSpeakOnLoad").checked; savePrefs(); });
     $("speechRate").addEventListener("change", function () {
@@ -1086,6 +1196,7 @@
 
     // 結算
     $("btnSubmitScore").addEventListener("click", submitScore);
+    $("resultName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitScore(); } });
     $("btnPlayAgain").addEventListener("click", startGame);
     $("btnBackSetup").addEventListener("click", function () { game = null; showScreen("setup"); renderSetup(); });
 
@@ -1237,7 +1348,34 @@
     });
     $("btnSaveCloud").addEventListener("click", function () {
       LB.setCloudSettings({ provider: $("cloudProvider").value, endpointUrl: $("cloudUrl").value.trim(), apiKey: $("cloudKey").value.trim() });
+      $("cloudTestMsg").textContent = "已儲存於本機（若要所有裝置自動生效，請點「複製 config.js」貼進 config.js 並推上 GitHub）。";
       toast("雲端設定已儲存"); renderBoard();
+    });
+    $("btnTestCloud").addEventListener("click", function () {
+      var msgEl = $("cloudTestMsg");
+      msgEl.textContent = "測試連線中…";
+      LB.testCloudConnection({
+        provider: $("cloudProvider").value,
+        endpointUrl: $("cloudUrl").value.trim(),
+        apiKey: $("cloudKey").value.trim()
+      }).then(function (res) {
+        msgEl.textContent = (res.ok ? "✅ " : "❌ ") + res.message;
+        toast(res.message, !res.ok);
+      });
+    });
+    $("btnCopyCloudConfig").addEventListener("click", function () {
+      var snippet = LB.generateConfigSnippet({
+        provider: $("cloudProvider").value,
+        endpointUrl: $("cloudUrl").value.trim(),
+        apiKey: $("cloudKey").value.trim()
+      });
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(snippet).then(function () {
+          toast("📋 已複製 config.js 雲端設定片段！");
+        }).catch(function () { prompt("請手動複製貼到 config.js：", snippet); });
+      } else {
+        prompt("請手動複製貼到 config.js：", snippet);
+      }
     });
     $("btnExportBoard").addEventListener("click", function () { download("leaderboard.json", LB.exportJson(), "application/json"); });
     $("importBoardFile").addEventListener("change", function (e) {

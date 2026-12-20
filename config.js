@@ -1,8 +1,18 @@
 /* 旻軒的英文單字練習室 - 全域設定 */
 window.APP_CONFIG = {
   APP_TITLE: "旻軒的英文單字練習室",
-  VERSION: "1.0.3",
+  VERSION: "1.0.4",
   CHANGELOG: [
+    {
+      version: "1.0.4",
+      date: "2026-12-20",
+      items: [
+        "全面升級答錯訂正視覺：大字高對比「你的拼法 vs 正確拼字」逐字方塊對照（清楚標出錯字、漏字與多字）",
+        "新增「答錯強制重打訂正」功能（預設開啟，可在設定切換）：答錯或跳過後須照著正確拼字完整重打一次才可進入下一題",
+        "徹底修復跨裝置雲端排行榜（Firebase）同步：支援跨裝置踢除玩家、清空榜單與同步封鎖名單，管理面板新增「測試雲端連線」與「一鍵複製 config.js」",
+        "優化排行榜上榜流程：輸入名稱按 Enter 即可上傳、上傳後自動顯示最新紀錄，未達上榜條件時顯示明確說明"
+      ]
+    },
     {
       version: "1.0.3",
       date: "2026-12-20",
@@ -49,7 +59,10 @@ window.APP_CONFIG = {
     hintPenaltyRate: 0.3
   },
   DAILY_COUNT: 15,
-  // provider: "local" | "firebase" | "gas"
+  // 跨裝置雲端排行榜設定：
+  // 預設 provider 為 "local"（僅存於本機瀏覽器）。
+  // 想讓所有手機與電腦共用排行榜，請建立免費 Firebase Realtime Database 後：
+  // 把 provider 改成 "firebase"，並將資料庫網址填入 endpointUrl（例如 "https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app"）
   CLOUD_LEADERBOARD: {
     provider: "local",
     endpointUrl: "",

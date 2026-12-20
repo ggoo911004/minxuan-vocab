@@ -1,4 +1,4 @@
-/* 排行榜、玩家名稱審查、管理者後門（純 JS SHA-256，不依賴 crypto.subtle，file:// 可用） */
+/* 排行榜、跨裝置雲端同步、玩家名稱審查、管理者後門（純 JS SHA-256，file:// 可用） */
 (function () {
   "use strict";
 
@@ -96,7 +96,11 @@
   function getCloud() {
     var s = loadSettings();
     var base = CFG.CLOUD_LEADERBOARD || { provider: "local", endpointUrl: "", apiKey: "" };
-    return Object.assign({}, base, s.cloud || {});
+    // 若使用者未在管理面板覆寫（或覆寫為空），優先採用 config.js 的全站設定
+    if (s.cloud && s.cloud.provider && (s.cloud.provider !== "local" || !base.endpointUrl)) {
+      return Object.assign({}, base, s.cloud);
+    }
+    return Object.assign({}, base);
   }
 
   // ---------------- 本機儲存 ----------------
@@ -121,25 +125,39 @@
   }
 
   // ---------------- 雲端（Firebase RTDB / Google Apps Script） ----------------
-  function trimSlash(u) { return String(u || "").replace(/\/+$/, ""); }
-  function fbUrl(path) {
-    var c = getCloud();
+  function trimSlash(u) { return String(u || "").trim().replace(/\/+$/, ""); }
+  function fbUrl(path, override) {
+    var c = override || getCloud();
     var url = trimSlash(c.endpointUrl) + "/" + path + ".json";
     if (c.apiKey) url += "?auth=" + encodeURIComponent(c.apiKey);
     return url;
   }
 
+  function ensureOk(r) {
+    if (!r.ok) {
+      var msg = "HTTP " + r.status;
+      if (r.status === 401 || r.status === 403) msg += "（權限被拒絕，請檢查 Firebase Rules 是否開啟讀寫）";
+      if (r.status === 404) msg += "（找不到資料庫網址，請確認 endpointUrl）";
+      throw new Error(msg);
+    }
+    return r;
+  }
+
   function cloudFetch() {
     var c = getCloud();
     if (c.provider === "firebase") {
-      return fetch(fbUrl("leaderboard")).then(function (r) { return r.json(); }).then(function (obj) {
+      return fetch(fbUrl("leaderboard")).then(ensureOk).then(function (r) { return r.json(); }).then(function (obj) {
         var arr = [];
-        if (obj && typeof obj === "object") Object.keys(obj).forEach(function (k) { if (obj[k]) arr.push(Object.assign({ id: k }, obj[k])); });
+        if (obj && typeof obj === "object") {
+          Object.keys(obj).forEach(function (k) {
+            if (obj[k] && typeof obj[k] === "object") arr.push(Object.assign({ id: k }, obj[k]));
+          });
+        }
         return arr;
       });
     }
     if (c.provider === "gas") {
-      return fetch(trimSlash(c.endpointUrl) + "?action=list").then(function (r) { return r.json(); }).then(function (d) {
+      return fetch(trimSlash(c.endpointUrl) + "?action=list").then(ensureOk).then(function (r) { return r.json(); }).then(function (d) {
         return Array.isArray(d) ? d : (d && d.entries) || [];
       });
     }
@@ -150,19 +168,55 @@
     var c = getCloud();
     if (c.provider === "firebase") {
       if (op === "submit") {
-        return fetch(fbUrl("leaderboard/" + payload.entry.id), { method: "PUT", body: JSON.stringify(payload.entry) });
+        return fetch(fbUrl("leaderboard/" + payload.entry.id), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload.entry)
+        }).then(ensureOk);
       }
-      if (op === "delete") return fetch(fbUrl("leaderboard/" + payload.id), { method: "DELETE" });
-      if (op === "rename") return fetch(fbUrl("leaderboard/" + payload.id), { method: "PATCH", body: JSON.stringify({ playerName: payload.name }) });
+      if (op === "delete") return fetch(fbUrl("leaderboard/" + payload.id), { method: "DELETE" }).then(ensureOk);
+      if (op === "clear") return fetch(fbUrl("leaderboard"), { method: "DELETE" }).then(ensureOk);
+      if (op === "rename") {
+        return fetch(fbUrl("leaderboard/" + payload.id), {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerName: payload.name })
+        }).then(ensureOk);
+      }
+      if (op === "saveBan") {
+        return fetch(fbUrl("config/ban"), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload.ban)
+        }).then(ensureOk);
+      }
     }
     if (c.provider === "gas") {
       var body = Object.assign({ action: op, adminKeyHash: payload.adminKeyHash || "" }, payload);
-      return fetch(trimSlash(c.endpointUrl), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+      return fetch(trimSlash(c.endpointUrl), {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body)
+      }).then(ensureOk);
     }
     return Promise.resolve();
   }
 
-  function isCloud() { var p = getCloud().provider; return (p === "firebase" || p === "gas") && !!getCloud().endpointUrl; }
+  function isCloud() { var p = getCloud().provider; return (p === "firebase" || p === "gas") && !!trimSlash(getCloud().endpointUrl); }
+
+  function syncBanFromCloud() {
+    var c = getCloud();
+    if (c.provider !== "firebase" || !trimSlash(c.endpointUrl)) return Promise.resolve();
+    return fetch(fbUrl("config/ban")).then(function (r) { return r.ok ? r.json() : null; }).then(function (ban) {
+      if (ban && typeof ban === "object") {
+        var s = loadSettings();
+        s.bannedNames = Array.isArray(ban.bannedNames) ? ban.bannedNames : [];
+        s.bannedKeywords = Array.isArray(ban.bannedKeywords) ? ban.bannedKeywords : [];
+        saveSettings(s);
+      }
+    }).catch(function () {});
+  }
+
+  function pushBanToCloud() {
+    if (!isCloud()) return Promise.resolve();
+    var s = loadSettings();
+    return cloudWrite("saveBan", {
+      ban: { bannedNames: s.bannedNames, bannedKeywords: s.bannedKeywords },
+      adminKeyHash: s.adminKeyHash || CFG.DEFAULT_ADMIN_KEY_HASH
+    }).catch(function () {});
+  }
 
   // ---------------- 名稱審查 ----------------
   function checkName(name) {
@@ -201,29 +255,79 @@
     getCloudSettings: getCloud,
     setCloudSettings: function (c) {
       var s = loadSettings();
-      s.cloud = { provider: c.provider || "local", endpointUrl: c.endpointUrl || "", apiKey: c.apiKey || "" };
+      s.cloud = { provider: c.provider || "local", endpointUrl: trimSlash(c.endpointUrl), apiKey: String(c.apiKey || "").trim() };
       saveSettings(s);
+    },
+
+    testCloudConnection: function (override) {
+      var c = override || getCloud();
+      var url = trimSlash(c.endpointUrl);
+      if (c.provider === "local") return Promise.resolve({ ok: true, message: "目前為本機排行榜模式（不需網路連線）" });
+      if (!url) return Promise.resolve({ ok: false, message: "請先填入端點網址（endpointUrl）" });
+      if (c.provider === "firebase") {
+        return fetch(fbUrl("leaderboard", c)).then(ensureOk).then(function (r) { return r.json(); }).then(function (obj) {
+          var n = obj && typeof obj === "object" ? Object.keys(obj).length : 0;
+          return { ok: true, message: "連線成功！雲端目前有 " + n + " 筆紀錄。" };
+        }).catch(function (err) {
+          return { ok: false, message: "連線失敗：" + (err && err.message ? err.message : "網路或 CORS 錯誤") };
+        });
+      }
+      if (c.provider === "gas") {
+        return fetch(url + "?action=list").then(ensureOk).then(function (r) { return r.json(); }).then(function (d) {
+          var arr = Array.isArray(d) ? d : (d && d.entries) || [];
+          return { ok: true, message: "連線成功！雲端目前有 " + arr.length + " 筆紀錄。" };
+        }).catch(function (err) {
+          return { ok: false, message: "連線失敗：" + (err && err.message ? err.message : "網路或 CORS 錯誤") };
+        });
+      }
+      return Promise.resolve({ ok: false, message: "不支援的雲端類型" });
+    },
+
+    generateConfigSnippet: function (override) {
+      var c = override || getCloud();
+      return "  CLOUD_LEADERBOARD: {\n" +
+        '    provider: "' + (c.provider || "local") + '",\n' +
+        '    endpointUrl: "' + trimSlash(c.endpointUrl) + '",\n' +
+        '    apiKey: "' + String(c.apiKey || "").trim() + '"\n' +
+        "  }";
     },
 
     fetchEntries: function () {
       if (!isCloud()) return Promise.resolve(sortEntries(readLocal()));
-      return cloudFetch().then(sortEntries).catch(function () {
+      return syncBanFromCloud().then(function () {
+        return cloudFetch().then(function (arr) {
+          var sorted = sortEntries(arr);
+          writeLocal(sorted);
+          return sorted;
+        });
+      }).catch(function () {
         return sortEntries(readLocal());
       });
     },
 
     submitEntry: function (entry) {
-      var chk = checkName(entry.playerName);
-      if (!chk.ok) return Promise.reject(new Error(chk.reason));
-      var e = Object.assign({}, entry, { id: uid(), playerName: chk.name, createdAt: Date.now() });
-      e.flaggedReason = flagReason(e);
-      var all = readLocal();
-      all.push(e);
-      writeLocal(sortEntries(all));
-      if (isCloud()) {
-        return cloudWrite("submit", { entry: e }).then(function () { return e; }).catch(function () { return e; });
-      }
-      return Promise.resolve(e);
+      var self = this;
+      var prep = isCloud() ? syncBanFromCloud() : Promise.resolve();
+      return prep.then(function () {
+        var chk = checkName(entry.playerName);
+        if (!chk.ok) return Promise.reject(new Error(chk.reason));
+        var e = Object.assign({}, entry, { id: uid(), playerName: chk.name, createdAt: Date.now() });
+        e.flaggedReason = flagReason(e);
+        var all = readLocal();
+        all.push(e);
+        writeLocal(sortEntries(all));
+        if (isCloud()) {
+          return cloudWrite("submit", { entry: e }).then(function () {
+            e._cloudSynced = true;
+            return e;
+          }).catch(function (err) {
+            e._cloudSynced = false;
+            e._cloudError = err && err.message ? err.message : "雲端寫入失敗";
+            return e;
+          });
+        }
+        return e;
+      });
     },
 
     deleteEntry: function (id) {
@@ -234,25 +338,31 @@
 
     kickPlayer: function (playerName, alsoBan) {
       var low = String(playerName).toLowerCase();
-      var all = readLocal();
-      var removed = all.filter(function (e) { return String(e.playerName).toLowerCase() === low; });
-      writeLocal(all.filter(function (e) { return String(e.playerName).toLowerCase() !== low; }));
-      if (alsoBan) this.addBannedName(playerName);
       var self = this;
-      var ps = isCloud() ? removed.map(function (e) { return cloudWrite("delete", { id: e.id, adminKeyHash: self._adminHash() }).catch(function () {}); }) : [];
-      return Promise.all(ps).then(function () { return removed.length; });
+      return this.fetchEntries().then(function (all) {
+        var removed = all.filter(function (e) { return String(e.playerName).toLowerCase() === low; });
+        var remaining = all.filter(function (e) { return String(e.playerName).toLowerCase() !== low; });
+        writeLocal(remaining);
+        if (alsoBan) self.addBannedName(playerName);
+        var ps = isCloud() ? removed.map(function (e) {
+          return cloudWrite("delete", { id: e.id, adminKeyHash: self._adminHash() }).catch(function () {});
+        }) : [];
+        return Promise.all(ps).then(function () { return removed.length; });
+      });
     },
 
     renameEntry: function (id, newName) {
+      var clean = String(newName).trim().slice(0, 16);
       var all = readLocal();
-      all.forEach(function (e) { if (e.id === id) e.playerName = String(newName).trim().slice(0, 16); });
+      all.forEach(function (e) { if (e.id === id) e.playerName = clean; });
       writeLocal(all);
-      if (isCloud()) return cloudWrite("rename", { id: id, name: newName, adminKeyHash: this._adminHash() }).catch(function () {});
+      if (isCloud()) return cloudWrite("rename", { id: id, name: clean, adminKeyHash: this._adminHash() }).catch(function () {});
       return Promise.resolve();
     },
 
     clearAllEntries: function () {
       writeLocal([]);
+      if (isCloud()) return cloudWrite("clear", { adminKeyHash: this._adminHash() }).catch(function () {});
       return Promise.resolve();
     },
 
@@ -286,22 +396,26 @@
       var s = loadSettings();
       if (!s.bannedNames.some(function (b) { return b.toLowerCase() === n.toLowerCase(); })) s.bannedNames.push(n);
       saveSettings(s);
+      pushBanToCloud();
     },
     removeBannedName: function (n) {
       var s = loadSettings();
       s.bannedNames = s.bannedNames.filter(function (b) { return b.toLowerCase() !== String(n).toLowerCase(); });
       saveSettings(s);
+      pushBanToCloud();
     },
     addBannedKeyword: function (k) {
       k = String(k || "").trim(); if (!k) return;
       var s = loadSettings();
       if (!s.bannedKeywords.some(function (b) { return b.toLowerCase() === k.toLowerCase(); })) s.bannedKeywords.push(k);
       saveSettings(s);
+      pushBanToCloud();
     },
     removeBannedKeyword: function (k) {
       var s = loadSettings();
       s.bannedKeywords = s.bannedKeywords.filter(function (b) { return b.toLowerCase() !== String(k).toLowerCase(); });
       saveSettings(s);
+      pushBanToCloud();
     },
     exportJson: function () {
       return JSON.stringify({ entries: readLocal(), ban: this.getBanConfig() }, null, 2);
@@ -315,6 +429,7 @@
         s.bannedNames = Array.isArray(d.ban.bannedNames) ? d.ban.bannedNames : s.bannedNames;
         s.bannedKeywords = Array.isArray(d.ban.bannedKeywords) ? d.ban.bannedKeywords : s.bannedKeywords;
         saveSettings(s);
+        pushBanToCloud();
       }
       return d.entries.length;
     }
