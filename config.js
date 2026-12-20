@@ -64,8 +64,8 @@ window.APP_CONFIG = {
   // 想讓所有手機與電腦共用排行榜，請建立免費 Firebase Realtime Database 後：
   // 把 provider 改成 "firebase"，並將資料庫網址填入 endpointUrl（例如 "https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app"）
   CLOUD_LEADERBOARD: {
-    provider: "local",
-    endpointUrl: "",
+    provider: "firebase",
+    endpointUrl: "https://minxuan-vocab-default-rtdb.asia-southeast1.firebasedatabase.app",
     apiKey: ""
   }
 };

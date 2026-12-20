@@ -96,8 +96,11 @@
   function getCloud() {
     var s = loadSettings();
     var base = CFG.CLOUD_LEADERBOARD || { provider: "local", endpointUrl: "", apiKey: "" };
-    // 若使用者未在管理面板覆寫（或覆寫為空），優先採用 config.js 的全站設定
-    if (s.cloud && s.cloud.provider && (s.cloud.provider !== "local" || !base.endpointUrl)) {
+    // 若使用者在管理面板明確填了有效的雲端網址才覆寫，避免本機舊的 local 設定蓋過 config.js 的全站雲端設定
+    if (s.cloud && s.cloud.provider && s.cloud.provider !== "local" && trimSlash(s.cloud.endpointUrl)) {
+      return Object.assign({}, base, s.cloud);
+    }
+    if (s.cloud && s.cloud.provider && !trimSlash(base.endpointUrl)) {
       return Object.assign({}, base, s.cloud);
     }
     return Object.assign({}, base);
@@ -146,7 +149,7 @@
   function cloudFetch() {
     var c = getCloud();
     if (c.provider === "firebase") {
-      return fetch(fbUrl("leaderboard")).then(ensureOk).then(function (r) { return r.json(); }).then(function (obj) {
+      return fetch(fbUrl("leaderboard"), { cache: "no-store" }).then(ensureOk).then(function (r) { return r.json(); }).then(function (obj) {
         var arr = [];
         if (obj && typeof obj === "object") {
           Object.keys(obj).forEach(function (k) {
@@ -157,7 +160,7 @@
       });
     }
     if (c.provider === "gas") {
-      return fetch(trimSlash(c.endpointUrl) + "?action=list").then(ensureOk).then(function (r) { return r.json(); }).then(function (d) {
+      return fetch(trimSlash(c.endpointUrl) + "?action=list", { cache: "no-store" }).then(ensureOk).then(function (r) { return r.json(); }).then(function (d) {
         return Array.isArray(d) ? d : (d && d.entries) || [];
       });
     }
@@ -199,7 +202,7 @@
   function syncBanFromCloud() {
     var c = getCloud();
     if (c.provider !== "firebase" || !trimSlash(c.endpointUrl)) return Promise.resolve();
-    return fetch(fbUrl("config/ban")).then(function (r) { return r.ok ? r.json() : null; }).then(function (ban) {
+    return fetch(fbUrl("config/ban"), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (ban) {
       if (ban && typeof ban === "object") {
         var s = loadSettings();
         s.bannedNames = Array.isArray(ban.bannedNames) ? ban.bannedNames : [];
@@ -265,7 +268,7 @@
       if (c.provider === "local") return Promise.resolve({ ok: true, message: "目前為本機排行榜模式（不需網路連線）" });
       if (!url) return Promise.resolve({ ok: false, message: "請先填入端點網址（endpointUrl）" });
       if (c.provider === "firebase") {
-        return fetch(fbUrl("leaderboard", c)).then(ensureOk).then(function (r) { return r.json(); }).then(function (obj) {
+        return fetch(fbUrl("leaderboard", c), { cache: "no-store" }).then(ensureOk).then(function (r) { return r.json(); }).then(function (obj) {
           var n = obj && typeof obj === "object" ? Object.keys(obj).length : 0;
           return { ok: true, message: "連線成功！雲端目前有 " + n + " 筆紀錄。" };
         }).catch(function (err) {
@@ -273,7 +276,7 @@
         });
       }
       if (c.provider === "gas") {
-        return fetch(url + "?action=list").then(ensureOk).then(function (r) { return r.json(); }).then(function (d) {
+        return fetch(url + "?action=list", { cache: "no-store" }).then(ensureOk).then(function (r) { return r.json(); }).then(function (d) {
           var arr = Array.isArray(d) ? d : (d && d.entries) || [];
           return { ok: true, message: "連線成功！雲端目前有 " + arr.length + " 筆紀錄。" };
         }).catch(function (err) {
@@ -292,7 +295,11 @@
         "  }";
     },
 
+    lastCloudError: null,
+
     fetchEntries: function () {
+      var self = this;
+      self.lastCloudError = null;
       if (!isCloud()) return Promise.resolve(sortEntries(readLocal()));
       return syncBanFromCloud().then(function () {
         return cloudFetch().then(function (arr) {
@@ -300,7 +307,8 @@
           writeLocal(sorted);
           return sorted;
         });
-      }).catch(function () {
+      }).catch(function (err) {
+        self.lastCloudError = (err && err.message) ? err.message : "無法連線";
         return sortEntries(readLocal());
       });
     },

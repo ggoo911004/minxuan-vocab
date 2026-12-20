@@ -1056,15 +1056,19 @@
   // ------------------------------------------------------------ 排行榜
   function renderBoard() {
     var cloud = LB.isCloudEnabled();
-    $("boardMode").textContent = cloud ? "（雲端同步）" : "（本機模式）";
+    $("boardMode").textContent = cloud ? "（即時同步）" : "（本機）";
     var notice = $("boardCloudNotice");
     notice.classList.toggle("is-cloud", cloud);
     notice.textContent = cloud
-      ? "🌐 雲端排行榜已啟用：所有手機、電腦與朋友皆共用此即時榜單！"
-      : "💻 目前為本機排行榜（僅儲存在這台裝置）。若要讓不同手機與朋友共用榜單，請依 README 教學建立免費 Firebase 網址並填入 config.js。";
+      ? "🌐 全站即時排行榜 — 所有手機與電腦同步更新"
+      : "📱 個人排行榜（成績儲存在目前裝置）";
     document.querySelectorAll(".admin-col").forEach(function (el) { el.classList.toggle("hidden", !isAdmin); });
     $("boardBody").innerHTML = '<tr><td colspan="9" class="note">載入中…</td></tr>';
     LB.fetchEntries().then(function (list) {
+      if (cloud && LB.lastCloudError) {
+        notice.classList.remove("is-cloud");
+        notice.textContent = "⚠️ 暫時無法連線至雲端排行榜，目前顯示此裝置紀錄" + (isAdmin ? "（" + LB.lastCloudError + "）" : "");
+      }
       var df = $("boardDiff").value;
       var st = $("boardStage").value;
       var rows = list.filter(function (e) {
