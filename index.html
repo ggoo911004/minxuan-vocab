@@ -168,7 +168,14 @@
           </div>
           <div class="q-meaning" id="qMeaning">中文意思</div>
           <div class="q-len" id="qLen">共 5 個字母</div>
-          <div class="tiles" id="tiles" aria-label="字母格"></div>
+          <div class="tiles-stage">
+            <div class="tiles-row-label tiles-row-label-wrong hidden" id="tilesLabel"></div>
+            <div class="tiles" id="tiles" aria-label="字母格"></div>
+            <div class="correction-row hidden" id="correctionRow">
+              <div class="tiles-row-label tiles-row-label-fix" id="correctionLabel">正確訂正</div>
+              <div class="tiles" id="correctionTiles" aria-label="訂正字母格"></div>
+            </div>
+          </div>
           <form id="answerForm" autocomplete="off">
             <input type="text" id="answerInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字作答（或按 / 聚焦），Enter 送出" />
             <div class="btn-row">

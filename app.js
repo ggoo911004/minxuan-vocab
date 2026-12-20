@@ -393,7 +393,11 @@
     var item = game.queue[game.idx];
     var clueRng = game.mode === "daily" ? seededRng(todayKey() + "|clue|" + item.id) : null;
     var reveal = generateClueIndices(item.word, game.difficulty, clueRng);
-    game.cur = { item: item, reveal: reveal, hints: 0, answered: false, needsCorrection: false, retries: 0, isReview: !!(stats[item.id] && stats[item.id].review) };
+    game.cur = {
+      item: item, reveal: reveal, hints: 0, answered: false,
+      needsCorrection: false, wrongAttempt: null, wrongCount: 0, skipped: false,
+      retries: 0, isReview: !!(stats[item.id] && stats[item.id].review)
+    };
 
     var lv = REG.getLevelById(item.level);
     $("qPos").textContent = item.pos;
@@ -407,8 +411,11 @@
     var input = $("answerInput");
     input.value = "";
     input.readOnly = false;
-    input.classList.remove("is-correcting");
     input.placeholder = "直接打字作答（或按 / 聚焦），Enter 送出";
+    $("tilesLabel").classList.add("hidden");
+    $("tilesLabel").textContent = "";
+    $("correctionRow").classList.add("hidden");
+    $("correctionTiles").innerHTML = "";
     $("feedback").classList.add("hidden");
     $("btnSubmit").disabled = false;
     $("btnSubmit").innerHTML = '送出 <kbd>Enter</kbd>';
@@ -442,18 +449,131 @@
     }
   }
 
+  function computeTileSize(len) {
+    return len <= 10 ? 44 : Math.max(22, 44 - (len - 10) * 2);
+  }
+
+  function countWrongSlots(rawInput, target) {
+    var lowerTarget = target.toLowerCase();
+    var inp = String(rawInput || "").trim().toLowerCase().replace(/\s+/g, " ");
+    var maxLen = Math.max(inp.length, lowerTarget.length);
+    var wrong = 0;
+    for (var i = 0; i < maxLen; i++) {
+      if (i >= lowerTarget.length) {
+        wrong++;
+      } else if (!/[A-Za-z]/.test(target[i])) {
+        continue;
+      } else if (i >= inp.length || inp[i] !== lowerTarget[i]) {
+        wrong++;
+      }
+    }
+    return Math.max(1, wrong);
+  }
+
+  function renderWrongTopTiles(rawInput, target, skipped) {
+    var lowerTarget = target.toLowerCase();
+    var inp = String(rawInput || "").trim().toLowerCase().replace(/\s+/g, " ");
+    var L = target.length;
+    var total = skipped ? L : Math.max(L, inp.length);
+    var size = computeTileSize(total);
+    var box = $("tiles");
+    var corrBox = $("correctionTiles");
+    box.style.setProperty("--tile-size", size + "px");
+    corrBox.style.setProperty("--tile-size", size + "px");
+
+    var html = "";
+    for (var i = 0; i < total; i++) {
+      var cls = "tile", ch = "";
+      if (skipped) {
+        if (!/[A-Za-z]/.test(target[i])) {
+          cls += " is-fixed"; ch = target[i];
+        } else {
+          cls += " is-wrong-mark is-miss"; ch = "_";
+        }
+      } else if (i >= L) {
+        cls += " is-wrong-mark is-overflow"; ch = inp[i];
+      } else if (!/[A-Za-z]/.test(target[i])) {
+        cls += " is-fixed"; ch = target[i];
+      } else if (i >= inp.length) {
+        cls += " is-wrong-mark is-miss"; ch = "_";
+      } else if (inp[i] === lowerTarget[i]) {
+        cls += " is-correct"; ch = inp[i];
+      } else {
+        cls += " is-wrong-mark"; ch = inp[i];
+      }
+      html += '<span class="' + cls + '">' + esc(ch) + "</span>";
+    }
+    box.innerHTML = html;
+
+    var letters = target.replace(/[^A-Za-z]/g, "").length;
+    var wrongCount = skipped ? letters : countWrongSlots(inp, target);
+    var lbl = $("tilesLabel");
+    lbl.textContent = skipped
+      ? "原本作答（已跳過，共 " + letters + " 格）"
+      : "原本作答（共錯 " + wrongCount + " 格）";
+    lbl.classList.remove("hidden");
+    return wrongCount;
+  }
+
+  function renderCorrectionTiles(done) {
+    var cur = game.cur;
+    var target = cur.item.word;
+    var lowerTarget = target.toLowerCase();
+    var typed = $("answerInput").value.toLowerCase();
+    var L = target.length;
+    var wrongLen = cur.skipped ? L : Math.max(L, (cur.wrongAttempt || "").length);
+    var total = done ? wrongLen : Math.max(wrongLen, typed.length);
+    var size = computeTileSize(total);
+    $("tiles").style.setProperty("--tile-size", size + "px");
+    var corrBox = $("correctionTiles");
+    corrBox.style.setProperty("--tile-size", size + "px");
+
+    $("correctionLabel").textContent = done ? "正確拼字" : "正確訂正";
+    $("correctionRow").classList.remove("hidden");
+
+    var html = "";
+    for (var i = 0; i < total; i++) {
+      if (i >= L) {
+        if (!done && i < typed.length) {
+          html += '<span class="tile is-wrong-mark is-overflow">' + esc(typed[i]) + "</span>";
+        } else {
+          html += '<span class="tile" style="visibility:hidden" aria-hidden="true">_</span>';
+        }
+        continue;
+      }
+      var cls = "tile", ch = "";
+      if (!/[A-Za-z]/.test(target[i])) {
+        cls += " is-fixed"; ch = target[i];
+      } else if (done) {
+        cls += " is-correct"; ch = target[i];
+      } else if (i < typed.length) {
+        cls += typed[i] === lowerTarget[i] ? " is-correct" : " is-wrong-mark";
+        ch = typed[i];
+      } else {
+        cls += " is-guide-cool"; ch = target[i];
+      }
+      if (!done && i === typed.length && i < L && !cur.answered) cls += " is-cursor-cyan";
+      html += '<span class="' + cls + '">' + esc(ch) + "</span>";
+    }
+    corrBox.innerHTML = html;
+  }
+
   function renderTiles(answerState) {
     var cur = game.cur;
+    if (!answerState && cur.needsCorrection) {
+      renderCorrectionTiles(false);
+      return;
+    }
     var target = cur.item.word;
     var typed = $("answerInput").value.toLowerCase();
     var lowerTarget = target.toLowerCase();
     var L = target.length;
     var box = $("tiles");
-    var size = L <= 10 ? 44 : Math.max(22, 44 - (L - 10) * 2);
-    box.style.setProperty("--tile-size", size + "px");
-    var mode = answerState || (cur.needsCorrection ? "correcting" : "");
-    var html = "";
     var total = Math.max(L, typed.length);
+    var size = computeTileSize(total);
+    box.style.setProperty("--tile-size", size + "px");
+    var mode = answerState || "";
+    var html = "";
     for (var i = 0; i < total; i++) {
       var cls = "tile", ch = "";
       if (i >= L) {
@@ -462,17 +582,6 @@
         cls += " is-fixed"; ch = target[i];
       } else if (mode === "correct") {
         cls += " is-correct"; ch = target[i];
-      } else if (mode === "correcting") {
-        if (i < typed.length) {
-          cls += typed[i] === lowerTarget[i] ? " is-correct" : " is-wrong";
-          ch = typed[i];
-        } else {
-          cls += " is-guide";
-          ch = target[i];
-        }
-      } else if (mode === "wrong") {
-        cls += " " + (typed[i] === lowerTarget[i] ? "is-correct" : "is-wrong");
-        ch = typed[i] || target[i];
       } else if (i < typed.length) {
         cls += " is-typed";
         ch = typed[i];
@@ -482,7 +591,7 @@
       } else {
         cls += " is-empty"; ch = "_";
       }
-      if ((mode === "" || mode === "correcting") && i === typed.length && i < L && !cur.answered) cls += " is-cursor";
+      if (mode === "" && i === typed.length && i < L && !cur.answered) cls += " is-cursor";
       html += '<span class="' + cls + '">' + esc(ch) + "</span>";
     }
     box.innerHTML = html;
@@ -558,49 +667,26 @@
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
-  function buildCorrectionHtml(rawInput, item, skipped, needsRetype) {
-    var target = item.word;
-    var t = target.toLowerCase();
-    var inp = String(rawInput || "").trim().toLowerCase();
-    var userRow = "";
-    if (!skipped) {
-      var maxLen = Math.max(inp.length, t.length);
-      var pills = "";
-      for (var i = 0; i < maxLen; i++) {
-        if (i >= t.length) {
-          pills += '<span class="corr-ch c-extra" title="多打的字母">' + esc(inp[i]) + "</span>";
-        } else if (i >= inp.length) {
-          pills += '<span class="corr-ch c-miss" title="漏打的字母">?</span>';
-        } else if (inp[i] === t[i]) {
-          pills += '<span class="corr-ch c-ok">' + esc(inp[i]) + "</span>";
-        } else {
-          pills += '<span class="corr-ch c-bad" title="拼錯（應為 ' + esc(target[i]) + '）">' + esc(inp[i]) + "</span>";
-        }
-      }
-      userRow = '<div class="corr-row"><span class="corr-label">你的拼法</span><div class="corr-chars">' + pills + "</div></div>";
-    }
-    var ansRow = '<div class="corr-row"><span class="corr-label">正確拼字</span><span class="corr-target">' + esc(target) + '</span><span class="corr-meaning">（' + esc(item.pos) + "）" + esc(item.meaning) + "</span></div>";
-    var promptRow = needsRetype
-      ? '<div class="corr-prompt">✏️ 訂正過關：請照著上方正確拼字，在輸入框完整重打「' + esc(target) + "」按 Enter 進入下一題！</div>"
-      : "";
-    return '<div class="correction-box">' + userRow + ansRow + promptRow + "</div>";
-  }
-
   function enterCorrectionMode(item, rawInput, skipped) {
     var cur = game.cur;
     cur.needsCorrection = true;
     cur.answered = false;
+    cur.wrongAttempt = String(rawInput || "").trim().toLowerCase().replace(/\s+/g, " ");
+    cur.skipped = !!skipped;
+    cur.wrongCount = renderWrongTopTiles(cur.wrongAttempt, item.word, cur.skipped);
+
     var inp = $("answerInput");
     inp.readOnly = false;
     inp.value = "";
-    inp.classList.add("is-correcting");
-    inp.placeholder = "請重打正確單字：" + item.word;
+    inp.placeholder = "請照著下排正確拼字重打：" + item.word;
     $("btnSubmit").innerHTML = '確認訂正 <kbd>Enter</kbd>';
     $("btnHint").disabled = true;
     $("btnSkip").disabled = true;
-    renderTiles("correcting");
-    showFeedback("is-bad", skipped ? "⏭ 已跳過 — 請重打訂正" : "✘ 答錯了 — 請重打訂正",
-      buildCorrectionHtml(rawInput, item, skipped, true) + relatedSynonymsHtml(item), false);
+
+    renderCorrectionTiles(false);
+    var title = cur.skipped ? "⏭ 已跳過" : "✘ 答錯了（錯 " + cur.wrongCount + " 格）";
+    var body = '<div>請照著下排正確拼字重打 <b class="corr-inline-word">' + esc(item.word) + "</b>（" + esc(item.pos) + " " + esc(item.meaning) + "），按 Enter 進入下一題</div>" + relatedSynonymsHtml(item);
+    showFeedback("is-bad", title, body, false);
     focusInput();
   }
 
@@ -618,9 +704,8 @@
         cur.answered = true;
         var inpOk = $("answerInput");
         inpOk.readOnly = true;
-        inpOk.classList.remove("is-correcting");
         AU.playCorrect(1);
-        renderTiles("correct");
+        renderCorrectionTiles(true);
         $("qCard").classList.remove("flash-good"); void $("qCard").offsetWidth; $("qCard").classList.add("flash-good");
         toast("✅ 訂正完成！");
         var finishedCur = cur;
@@ -628,7 +713,7 @@
       } else {
         AU.playWrong();
         $("qCard").classList.remove("shake"); void $("qCard").offsetWidth; $("qCard").classList.add("shake");
-        toast("還沒拼對喔！請照著重打：" + item.word, true);
+        toast("還沒拼對喔！請照著下排重打：" + item.word, true);
         var inpRetry = $("answerInput");
         inpRetry.focus(); inpRetry.select();
       }
@@ -689,9 +774,13 @@
         enterCorrectionMode(item, res.input, false);
       } else {
         cur.answered = true;
+        cur.wrongAttempt = res.input;
+        cur.skipped = false;
+        cur.wrongCount = renderWrongTopTiles(res.input, item.word, false);
         $("answerInput").readOnly = true;
-        renderTiles("wrong");
-        showFeedback("is-bad", "✘ 答錯了", buildCorrectionHtml(res.input, item, false, false) + synHtml, true);
+        renderCorrectionTiles(true);
+        showFeedback("is-bad", "✘ 答錯了（錯 " + cur.wrongCount + " 格）",
+          '<div>正確拼字：<b class="corr-inline-word">' + esc(item.word) + "</b>（" + esc(item.pos) + " " + esc(item.meaning) + "）</div>" + synHtml, true);
         focusInput();
       }
     }
@@ -699,7 +788,7 @@
 
   function skipQuestion() {
     if (!game || !game.cur || game.cur.answered || game.cur.needsCorrection) return;
-    var item = game.cur.item;
+    var cur = game.cur, item = cur.item;
     game.answered++;
     game.combo = 0;
     game.wrongItems.push(item);
@@ -710,12 +799,16 @@
     if (prefs.requireCorrection !== false) {
       enterCorrectionMode(item, "", true);
     } else {
-      game.cur.answered = true;
+      cur.answered = true;
+      cur.wrongAttempt = "";
+      cur.skipped = true;
+      cur.wrongCount = renderWrongTopTiles("", item.word, true);
       $("answerInput").readOnly = true;
       $("btnHint").disabled = true;
       $("btnSkip").disabled = true;
-      renderTiles("correct");
-      showFeedback("is-bad", "⏭ 已跳過", buildCorrectionHtml("", item, true, false) + relatedSynonymsHtml(item), true);
+      renderCorrectionTiles(true);
+      showFeedback("is-bad", "⏭ 已跳過",
+        '<div>正確拼字：<b class="corr-inline-word">' + esc(item.word) + "</b>（" + esc(item.pos) + " " + esc(item.meaning) + "）</div>" + relatedSynonymsHtml(item), true);
       focusInput();
     }
   }
