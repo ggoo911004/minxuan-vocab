@@ -217,6 +217,31 @@
       tone(900, 0.05, 0.3, "triangle", 0.09, 120);
       tone(1760, 0.25, 0.15, "square", 0.06);
     },
+    playShieldBreak: function () {
+      // Halo 風破盾警示音：碎裂低頻＋三連高頻急促警示嗶聲
+      tone(620, 0, 0.18, "sawtooth", 0.1, 140);
+      [0.12, 0.22, 0.32].forEach(function (off) {
+        tone(1320, off, 0.065, "square", 0.075);
+      });
+    },
+    playShieldRecharge: function () {
+      // Halo 風護盾回充音：平滑上升諧波＋滿盾清脆音
+      tone(320, 0, 0.38, "sine", 0.1, 1280);
+      tone(480, 0.04, 0.34, "triangle", 0.08, 1600);
+      tone(1568, 0.36, 0.14, "sine", 0.08);
+    },
+    playDodge: function (hasSword) {
+      // 推進噴射滑鏟（暗影型附加電漿光劍揮斬高頻）
+      tone(340, 0, 0.18, "triangle", 0.1, 880);
+      tone(180, 0.02, 0.2, "sawtooth", 0.07, 90);
+      if (hasSword) tone(1480, 0.04, 0.16, "sine", 0.09, 520);
+    },
+    playDecipher: function () {
+      // VISR 戰術面罩全息破譯掃描音
+      tone(1047, 0, 0.07, "sine", 0.09);
+      tone(1397, 0.07, 0.09, "sine", 0.09);
+      tone(1760, 0.15, 0.14, "triangle", 0.08, 1320);
+    },
     playRoundClear: function (stars) {
       var melody = [523, 659, 784, 1047, 784, 1047, 1319];
       var n = 4 + (stars || 1) * 1;

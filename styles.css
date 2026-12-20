@@ -323,6 +323,43 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 .arc-hero-sub { margin: 0; font-size: 0.88rem; color: var(--text); line-height: 1.5; }
 .arc-speed-row { margin-bottom: 0; flex: 1; }
 
+.class-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;
+}
+.class-card {
+  background: #080b1f; border: 2px solid var(--panel-border); border-radius: 9px;
+  padding: 11px 12px; text-align: left; cursor: pointer; color: var(--text);
+  display: flex; flex-direction: column; gap: 5px; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.class-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+.class-card.is-active {
+  border-color: var(--cyan); background: linear-gradient(160deg, #0d1638, #121b42);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.35);
+}
+.class-tag {
+  align-self: flex-start; font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+}
+.tag-spartan { background: rgba(88, 175, 75, 0.24); border: 1px solid #6bd65c; color: #9eff8f; }
+.tag-titan { background: rgba(0, 240, 255, 0.2); border: 1px solid var(--cyan); color: #9df8ff; }
+.tag-phantom { background: rgba(255, 46, 151, 0.24); border: 1px solid var(--pink); color: #ff9fd0; }
+.class-name { font-weight: 700; font-size: 1rem; color: #fff; }
+.class-stats { font-size: 0.78rem; font-weight: 700; color: var(--yellow); }
+.class-desc { font-size: 0.78rem; color: var(--text-dim); line-height: 1.4; }
+
+.btn-decipher {
+  background: linear-gradient(135deg, #0b2942, #1b1246);
+  border: 2px solid var(--cyan); color: #9df8ff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+.btn-dodge {
+  background: linear-gradient(135deg, #1b1238, #2e0f38);
+  border: 2px solid var(--purple); color: #e7c6ff;
+}
+.btn-dodge:not(:disabled):hover {
+  border-color: var(--pink); box-shadow: 0 0 12px rgba(255, 46, 151, 0.45);
+}
+.btn-dodge:disabled { opacity: 0.45; cursor: not-allowed; }
+
 .arc-hud {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
 }
@@ -398,7 +435,7 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 /* ----- responsive ----- */
 @media (max-width: 640px) {
   .stats-strip, .result-grid { grid-template-columns: repeat(2, 1fr); }
-  .diff-grid { grid-template-columns: 1fr; }
+  .diff-grid, .class-grid { grid-template-columns: 1fr; }
   .brand-mark { display: none; }
   .btn-big { width: 100%; }
   #arcadeCanvas { height: 145px; }

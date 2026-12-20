@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室 v1.1.0</title>
+  <title>旻軒的英文單字練習室 v1.1.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.1.0" />
+  <link rel="stylesheet" href="styles.css?v=1.1.1" />
 </head>
 <body>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
@@ -23,7 +23,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.0</button>
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.1</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
@@ -48,11 +48,33 @@
       <!-- 射擊設定畫面 -->
       <section id="arcScreenSetup" class="panel">
         <div class="arc-hero-banner">
-          <div class="arc-hero-title">⚡ CYBER RUNNER // 賽博霓虹射擊</div>
-          <p class="arc-hero-sub">邊奔跑邊打字蓄力 → 按 <strong>Enter</strong> 轟爆敵人衝刺！3 連擊升級雙管雷射、6 連擊過載巨砲（對 BOSS 雙倍傷害）、集滿能量開 <strong>EMP</strong> 凍結全場，打怪還會隨機掉補血／護盾／緩速！</p>
+          <div class="arc-hero-title">⚡ HALO // CYBER SPARTAN 賽博斯巴達射擊</div>
+          <p class="arc-hero-sub">在星環夜空下奔跑蓄力 → <strong>Enter</strong> 開火轟擊哨兵、菁英光刃兵與聖甲蟲 BOSS！不會拼也不必等死：按兩下 <strong>Alt+H</strong> 啟動<strong>「🔍 全字破譯」</strong>拚手速保命，或按 <strong>Alt+N</strong> 噴射<strong>「🌀 極限滑鏟閃避」</strong>！</p>
         </div>
 
-        <h2 class="panel-title">1. 選擇戰鬥模式與速度</h2>
+        <h2 class="panel-title">1. 選擇斯巴達機體</h2>
+        <div class="class-grid" id="arcClassGrid">
+          <button type="button" class="class-card is-active" id="arcClassSpartan" data-arcclass="spartan">
+            <span class="class-tag tag-spartan">UNSC 平衡型</span>
+            <span class="class-name">🟢 斯巴達突擊型</span>
+            <span class="class-stats">❤️×3 ・ 🌀閃避×2 ・ ⚡5命中EMP</span>
+            <span class="class-desc">經典軍綠裝甲＋琥珀金面罩，攻守兼備，6 連擊扛起斯巴達雷射巨砲！</span>
+          </button>
+          <button type="button" class="class-card" id="arcClassTitan" data-arcclass="titan">
+            <span class="class-tag tag-titan">HEAVY 重裝型</span>
+            <span class="class-name">🛡️ 重裝泰坦型</span>
+            <span class="class-stats">❤️×4 ・ 🛡️回充護盾 ・ 🌀閃避×1</span>
+            <span class="class-desc">開局自帶六角蜂巢護盾，破盾後無傷連中 4 題自動回充護盾！適合挑戰難字。</span>
+          </button>
+          <button type="button" class="class-card" id="arcClassPhantom" data-arcclass="phantom">
+            <span class="class-tag tag-phantom">SPEC-OPS 高手型</span>
+            <span class="class-name">🗡️ 暗影特戰型</span>
+            <span class="class-stats">❤️×2 ・ 🌀快充閃×3 ・ 🔥分數+20%</span>
+            <span class="class-desc">配備雙叉電漿能量劍，滑鏟揮出光刃殘影，每 2 擊破快充閃避、4 命中滿 EMP！</span>
+          </button>
+        </div>
+
+        <h2 class="panel-title">2. 選擇戰鬥模式與速度</h2>
         <div class="seg-row">
           <button type="button" class="seg-btn is-active" id="arcModeStage" data-arcmode="stage">🎯 關卡闖關（打倒魔王過關）</button>
           <button type="button" class="seg-btn" id="arcModeEndless" data-arcmode="endless">♾️ 無盡生存（波次衝高分）</button>
@@ -74,7 +96,7 @@
           </div>
         </div>
 
-        <h2 class="panel-title">2. 選擇難度</h2>
+        <h2 class="panel-title">3. 選擇難度</h2>
         <div class="diff-grid">
           <button type="button" class="diff-card" data-arcdiff="easy" id="arcDiffEasy">
             <span class="diff-name">簡單</span>
@@ -93,7 +115,7 @@
           </button>
         </div>
 
-        <h2 class="panel-title">3. 選擇彈藥字庫（共用全站 4,500 字）</h2>
+        <h2 class="panel-title">4. 選擇彈藥字庫（共用全站 4,500 字）</h2>
         <div id="arcLevelGroups" class="level-groups"></div>
         <div class="field-row">
           <label for="arcSourceSelect">出題來源</label>
@@ -177,7 +199,8 @@
             <input type="text" id="arcInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字蓄力，按 Enter 開火！" />
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btnArcFire">🔫 開火 <kbd>Enter</kbd></button>
-              <button type="button" class="btn btn-secondary" id="btnArcHint">💡 雷達 <kbd>Alt+H</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnArcHint" title="按第 1 下揭開 1 字母（不斷連擊）；再按第 2 下啟動全字破譯投影（斷連擊保命）">💡 雷達 <kbd>Alt+H</kbd></button>
+              <button type="button" class="btn btn-dodge" id="btnArcDodge" title="噴射滑鏟閃過敵人不扣血（斷連擊，擊破敵人可回充）">🌀 閃避 ×2 <kbd>Alt+N</kbd></button>
               <button type="button" class="btn btn-secondary" id="btnArcSpeak">🔊 朗讀 <kbd>Alt+S</kbd></button>
             </div>
           </form>
@@ -247,7 +270,7 @@
           </div>
         </div>
 
-        <h2 class="panel-title">2. 選擇難度</h2>
+        <h2 class="panel-title">3. 選擇難度</h2>
         <div class="diff-grid">
           <button type="button" class="diff-card" data-diff="easy" id="diffEasy">
             <span class="diff-name">簡單</span>
@@ -495,7 +518,7 @@
       </section>
     </main>
 
-    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.0 ・ 直接打字或按 / 聚焦輸入框 ・ Enter 開火／送出 ・ Alt+H 提示 ・ Alt+Q 發動 EMP ・ Alt+S 朗讀</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.1 ・ 直接打字聚焦 ・ Enter 開火 ・ Alt+H 雷達/全字破譯 ・ Alt+N 滑鏟閃避 ・ Alt+Q 發動 EMP ・ Alt+S 朗讀</footer>
   </div>
 
   <!-- 版本與更新日誌 -->
@@ -580,7 +603,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script defer src="config.js?v=1.1.0"></script>
+  <script defer src="config.js?v=1.1.1"></script>
   <script defer src="data/levels.js"></script>
   <script defer src="data/jh1.js"></script>
   <script defer src="data/jh2.js"></script>
@@ -593,9 +616,9 @@
   <script defer src="data/toeic3.js"></script>
   <script defer src="data/semi.js"></script>
   <script defer src="data/synonyms.js"></script>
-  <script defer src="audio.js?v=1.1.0"></script>
-  <script defer src="leaderboard.js?v=1.1.0"></script>
-  <script defer src="app.js?v=1.1.0"></script>
-  <script defer src="arcade.js?v=1.1.0"></script>
+  <script defer src="audio.js?v=1.1.1"></script>
+  <script defer src="leaderboard.js?v=1.1.1"></script>
+  <script defer src="app.js?v=1.1.1"></script>
+  <script defer src="arcade.js?v=1.1.1"></script>
 </body>
 </html>

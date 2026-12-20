@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.1.0 - 賽博霓虹橫向射擊模式 (Cyber Runner) */
+/* 旻軒的英文單字練習室 v1.1.1 - Halo 風格賽博斯巴達橫向射擊模式 (Cyber Spartan) */
 (function () {
   "use strict";
 
@@ -10,27 +10,58 @@
   function $(id) { return document.getElementById(id); }
 
   var SECTORS = [
-    { name: "SECTOR 1 // NEON CITY", skyTop: "#05071c", skyBot: "#181042", grid: "#00f0ff", accent: "#ff2e97", tower: "#0f1538" },
-    { name: "SECTOR 2 // CYBER DOCK", skyTop: "#09041f", skyBot: "#2a0c3d", grid: "#b967ff", accent: "#ffd300", tower: "#1a103b" },
-    { name: "SECTOR 3 // BIO LAB", skyTop: "#031618", skyBot: "#0d3538", grid: "#39ff14", accent: "#00f0ff", tower: "#0a2428" },
-    { name: "SECTOR 4 // CORE REACTOR", skyTop: "#1a050b", skyBot: "#3d0e1a", grid: "#ff5c39", accent: "#ffd300", tower: "#2b0c15" }
+    { name: "SECTOR 1 // HALO RING ALPHA", skyTop: "#04081c", skyBot: "#141847", grid: "#00f0ff", accent: "#ff2e97", tower: "#0d1436", ring: "#5ce6ff" },
+    { name: "SECTOR 2 // HIGH CHARITY DOCK", skyTop: "#0b0420", skyBot: "#290d42", grid: "#b967ff", accent: "#ffd300", tower: "#19103b", ring: "#d18cff" },
+    { name: "SECTOR 3 // FORERUNNER ARK", skyTop: "#03161a", skyBot: "#0c333b", grid: "#39ff14", accent: "#00f0ff", tower: "#092329", ring: "#7dffb3" },
+    { name: "SECTOR 4 // GLASSING FRONT", skyTop: "#1a050b", skyBot: "#3d0e1a", grid: "#ff5c39", accent: "#ffd300", tower: "#290c14", ring: "#ff9d66" }
   ];
 
+  var SPARTAN_CLASSES = {
+    spartan: {
+      id: "spartan", name: "斯巴達突擊型", badge: "UNSC-117",
+      hp: 3, maxHp: 5, startShield: false, autoRechargeHits: 0,
+      dodgeStart: 2, dodgeMax: 3, dodgeReloadKills: 3, empMax: 5,
+      scoreMult: 1.0, speedMult: 1.0,
+      armorMain: "#486b3d", armorLight: "#6f9c5f", armorDark: "#23361d",
+      visor1: "#ffb700", visor2: "#fff3ad", trim: "#eab308",
+      hasSword: false, heavyPauldron: false
+    },
+    titan: {
+      id: "titan", name: "重裝泰坦型", badge: "HEAVY-052",
+      hp: 4, maxHp: 5, startShield: true, autoRechargeHits: 4,
+      dodgeStart: 1, dodgeMax: 2, dodgeReloadKills: 4, empMax: 5,
+      scoreMult: 1.0, speedMult: 0.92,
+      armorMain: "#3a506e", armorLight: "#6789b5", armorDark: "#1b2738",
+      visor1: "#ff7714", visor2: "#ffe09e", trim: "#00f0ff",
+      hasSword: false, heavyPauldron: true
+    },
+    phantom: {
+      id: "phantom", name: "暗影特戰型", badge: "SPEC-OPS",
+      hp: 2, maxHp: 4, startShield: false, autoRechargeHits: 0,
+      dodgeStart: 3, dodgeMax: 3, dodgeReloadKills: 2, empMax: 4,
+      scoreMult: 1.2, speedMult: 1.0,
+      armorMain: "#241c38", armorLight: "#4d3c73", armorDark: "#120d1f",
+      visor1: "#ff2e63", visor2: "#a6f9ff", trim: "#ff2e97",
+      hasSword: true, heavyPauldron: false
+    }
+  };
+
   var SPEED_MULT = { slow: 0.72, normal: 1.0, fast: 1.35 };
-  var EMP_MAX_KILLS = 5;
 
   var initialized = false;
-  var arcPrefs = { mode: "stage", stageSize: 10, speed: "normal" };
+  var arcPrefs = { mode: "stage", stageSize: 10, speed: "normal", heroClass: "spartan" };
   var run = null;
   var rafId = null;
   var lastFrameTs = 0;
 
   function core() { return window.AppCore; }
+  function getHeroClass(id) { return SPARTAN_CLASSES[id] || SPARTAN_CLASSES.spartan; }
 
   function loadArcPrefs() {
     try {
       var raw = localStorage.getItem(CFG.STORAGE_PREFIX + "arcade_prefs");
       if (raw) Object.assign(arcPrefs, JSON.parse(raw));
+      if (!SPARTAN_CLASSES[arcPrefs.heroClass]) arcPrefs.heroClass = "spartan";
     } catch (e) {}
   }
   function saveArcPrefs() {
@@ -52,6 +83,11 @@
     var stats = C.getStats();
     var allWords = C.getAllWords();
 
+    ["spartan", "titan", "phantom"].forEach(function (cid) {
+      var el = $("arcClass" + cid.charAt(0).toUpperCase() + cid.slice(1));
+      if (el) el.classList.toggle("is-active", arcPrefs.heroClass === cid);
+    });
+
     $("arcModeStage").classList.toggle("is-active", arcPrefs.mode === "stage");
     $("arcModeEndless").classList.toggle("is-active", arcPrefs.mode === "endless");
     $("arcStageSizeRow").classList.toggle("hidden", arcPrefs.mode !== "stage");
@@ -71,7 +107,6 @@
     $("arcAutoSpeakOnLoad").checked = !!prefs.autoSpeakOnLoad;
     $("arcAutoSpeak").checked = !!prefs.autoSpeak;
 
-    // 渲染分組分級（共用 AppCore.prefs.levels）
     var groupsBox = $("arcLevelGroups");
     var html = "";
     REG.GROUPS.forEach(function (g) {
@@ -132,7 +167,7 @@
   function enemyDuration(word, enemyType) {
     var C = core();
     var letters = word.replace(/[^A-Za-z]/g, "").length;
-    var spd = SPEED_MULT[arcPrefs.speed] || 1.0;
+    var spd = (SPEED_MULT[arcPrefs.speed] || 1.0) * (run.cls.speedMult || 1.0);
     var diffBonus = C.prefs.difficulty === "hard" ? 2.0 : (C.prefs.difficulty === "medium" ? 0.8 : 0);
     var sectorScale = 1 + Math.min(0.36, (run.sector - 1) * 0.06);
     var typeScale = enemyType === "boss" ? 1.25 : (enemyType === "elite" ? 1.1 : 1.0);
@@ -142,13 +177,13 @@
   // ------------------------------------------------------------ 戰場生成
   function initScenery() {
     var stars = [];
-    for (var i = 0; i < 42; i++) {
-      stars.push({ x: Math.random(), y: Math.random() * 0.56, r: 0.8 + Math.random() * 1.5, tw: Math.random() * 6.28 });
+    for (var i = 0; i < 46; i++) {
+      stars.push({ x: Math.random(), y: Math.random() * 0.58, r: 0.8 + Math.random() * 1.5, tw: Math.random() * 6.28 });
     }
     var towers = [];
     for (var j = 0; j < 18; j++) {
       towers.push({
-        x: j / 16, w: 0.045 + Math.random() * 0.045, h: 0.2 + Math.random() * 0.34,
+        x: j / 16, w: 0.042 + Math.random() * 0.045, h: 0.18 + Math.random() * 0.32,
         winSeed: Math.floor(Math.random() * 1000)
       });
     }
@@ -161,21 +196,30 @@
     if (!pool.length) { C.toast("沒有可出戰的單字！", true); return; }
     AU.unlock();
 
+    var cls = getHeroClass(arcPrefs.heroClass);
     var stageTarget = arcPrefs.mode === "stage" ? (parseInt(arcPrefs.stageSize, 10) || 10) : 0;
     run = {
+      cls: cls,
       mode: arcPrefs.mode,
       stageTarget: stageTarget,
       difficulty: C.prefs.difficulty,
-      scope: "🔫 射擊(" + (arcPrefs.mode === "stage" ? "闖關" + stageTarget : "無盡") + ") " + C.scopeLabel(),
+      scope: "🔫 射擊[" + cls.name.slice(0, 2) + "/" + (arcPrefs.mode === "stage" ? "闖關" + stageTarget : "無盡") + "] " + C.scopeLabel(),
       pool: pool,
       queue: C.shuffle(pool),
-      hp: 3,
-      maxHp: 5,
-      shield: false,
+      hp: cls.hp,
+      baseHp: cls.hp,
+      maxHp: cls.maxHp,
+      shield: !!cls.startShield,
+      shieldCleanHits: 0,
+      dodges: cls.dodgeStart,
+      dodgeMax: cls.dodgeMax,
+      dodgeKillProg: 0,
+      dodgesUsed: 0,
+      empMax: cls.empMax,
+      empCharge: 0,
       slowTimer: 0,
       empFreezeTimer: 0,
       powerShots: 0,
-      empCharge: 0,
       score: 0,
       combo: 0,
       maxCombo: 0,
@@ -191,7 +235,10 @@
       phase: "running", // running | frozen | paused | clearing | over
       finished: false,
       submitted: false,
-      hero: { x: 0.14, runPhase: 0, dashTimer: 0, hurtTimer: 0, charge: 0, recoil: 0 },
+      hero: {
+        x: 0.14, runPhase: 0, dashTimer: 0, slideTimer: 0, hurtTimer: 0,
+        charge: 0, recoil: 0, scanTimer: 0, shieldBreakFlash: 0, shieldRechargeAnim: 0, lastStepSign: 1
+      },
       enemy: null,
       cur: null,
       beams: [],
@@ -219,19 +266,18 @@
   function decideNextEnemyType() {
     if (run.mode === "stage") {
       var remaining = run.stageTarget - run.wordsDone;
-      if (remaining <= 3) return { type: "boss", hp: Math.max(1, remaining), name: "巨型機甲 BOSS" };
+      if (remaining <= 3) return { type: "boss", hp: Math.max(1, remaining), name: "聖甲蟲巨型機甲 BOSS" };
       if (remaining >= 5 && run.waveInSector > 0 && run.waveInSector % 3 === 0) {
-        return { type: "elite", hp: 2, name: "重裝護盾機兵" };
+        return { type: "elite", hp: 2, name: "菁英光刃戰士" };
       }
-      return Math.random() < 0.5 ? { type: "drone", hp: 1, name: "霓虹無人機" } : { type: "turret", hp: 1, name: "裝甲砲台" };
+      return Math.random() < 0.5 ? { type: "drone", hp: 1, name: "先行者哨兵機" } : { type: "turret", hp: 1, name: "星盟電漿砲台" };
     }
-    // 無盡模式：每 4 隻出 1 隻 BOSS
     if (run.waveInSector >= 4) {
       var bossHp = run.sector >= 3 ? 4 : 3;
-      return { type: "boss", hp: bossHp, name: "SECTOR " + run.sector + " 魔王" };
+      return { type: "boss", hp: bossHp, name: "SECTOR " + run.sector + " 聖甲蟲 BOSS" };
     }
-    if (run.waveInSector === 2) return { type: "elite", hp: 2, name: "重裝護盾機兵" };
-    return Math.random() < 0.5 ? { type: "drone", hp: 1, name: "霓虹無人機" } : { type: "turret", hp: 1, name: "裝甲砲台" };
+    if (run.waveInSector === 2) return { type: "elite", hp: 2, name: "菁英光刃戰士" };
+    return Math.random() < 0.5 ? { type: "drone", hp: 1, name: "先行者哨兵機" } : { type: "turret", hp: 1, name: "星盟電漿砲台" };
   }
 
   function spawnNextEnemy() {
@@ -246,6 +292,7 @@
       x: 0.94,
       bob: 0,
       hitFlash: 0,
+      smokeTimer: 0,
       duration: 10
     };
     if (isBoss) {
@@ -257,12 +304,47 @@
     loadArcQuestion(isBoss || spec.type === "elite");
   }
 
+  function countHiddenLetters(word, reveal) {
+    var n = 0;
+    for (var i = 0; i < word.length; i++) {
+      if (/[A-Za-z]/.test(word[i]) && !reveal.has(i)) n++;
+    }
+    return n;
+  }
+
+  function syncHintButton() {
+    if (!run || !run.cur) return;
+    var cur = run.cur;
+    var btn = $("btnArcHint");
+    if (run.phase === "frozen" || cur.needsCorrection) {
+      btn.disabled = true;
+      btn.classList.remove("btn-decipher");
+      btn.innerHTML = '💡 雷達 <kbd>Alt+H</kbd>';
+      return;
+    }
+    if (cur.deciphered) {
+      btn.disabled = true;
+      btn.classList.add("btn-decipher");
+      btn.innerHTML = "🔍 破譯投影中";
+      return;
+    }
+    btn.disabled = false;
+    var hiddenLeft = countHiddenLetters(cur.item.word, cur.reveal);
+    if (cur.hints === 0 && hiddenLeft > 1) {
+      btn.classList.remove("btn-decipher");
+      btn.innerHTML = '💡 雷達 <kbd>Alt+H</kbd>';
+    } else {
+      btn.classList.add("btn-decipher");
+      btn.innerHTML = '🔍 全字破譯 <kbd>Alt+H</kbd>';
+    }
+  }
+
   function loadArcQuestion(preferLong) {
     var C = core();
     var item = pickNextWord(preferLong);
     var reveal = C.generateClueIndices(item.word, run.difficulty);
     run.cur = {
-      item: item, reveal: reveal, hints: 0,
+      item: item, reveal: reveal, hints: 0, deciphered: false,
       needsCorrection: false, wrongAttempt: "", wrongCount: 0, timedOut: false
     };
     if (run.enemy) {
@@ -283,10 +365,9 @@
     inp.value = "";
     inp.readOnly = false;
     inp.classList.remove("is-misfire");
-    inp.placeholder = "直接打字蓄力，按 Enter 開火！";
+    inp.placeholder = "直接打字蓄力，按 Enter 開火！（不會拼可按兩下 Alt+H 破譯或 Alt+N 閃避）";
     $("btnArcFire").disabled = false;
     $("btnArcFire").innerHTML = '🔫 開火 <kbd>Enter</kbd>';
-    $("btnArcHint").disabled = false;
     $("arcTilesLabel").classList.add("hidden");
     $("arcTilesLabel").textContent = "";
     $("arcCorrectionRow").classList.add("hidden");
@@ -294,6 +375,7 @@
     $("arcFeedback").classList.add("hidden");
     run.hero.charge = 0;
 
+    syncHintButton();
     renderArcTiles();
     updateArcHud();
     if (C.prefs.autoSpeakOnLoad) AU.speak(item.word);
@@ -305,7 +387,7 @@
     if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 0);
   }
 
-  // ------------------------------------------------------------ 字母格渲染（含雙排反擊訂正）
+  // ------------------------------------------------------------ 字母格渲染（含 VISR 全字破譯 & 雙排反擊訂正）
   function renderArcWrongTopTiles(rawInput, target, timedOut) {
     var C = core();
     var lowerTarget = target.toLowerCase();
@@ -412,9 +494,19 @@
     for (var i = 0; i < total; i++) {
       var cls = "tile", ch = "";
       if (i >= L) {
-        cls += " is-overflow"; ch = typed[i];
+        cls += cur.deciphered ? " is-wrong-mark is-overflow" : " is-overflow";
+        ch = typed[i];
       } else if (!/[A-Za-z]/.test(target[i])) {
         cls += " is-fixed"; ch = target[i];
+      } else if (cur.deciphered) {
+        // VISR 全字破譯投影：未打字顯示淡青藍圖，打對亮綠、打錯亮紅
+        if (i < typed.length) {
+          cls += typed[i] === lowerTarget[i] ? " is-correct" : " is-wrong-mark";
+          ch = typed[i];
+        } else {
+          cls += " is-guide-cool";
+          ch = target[i];
+        }
       } else if (i < typed.length) {
         cls += " is-typed"; ch = typed[i];
         if (cur.reveal.has(i) && typed[i] !== lowerTarget[i]) cls += " is-conflict";
@@ -423,7 +515,7 @@
       } else {
         cls += " is-empty"; ch = "_";
       }
-      if (i === typed.length && i < L) cls += " is-cursor";
+      if (i === typed.length && i < L) cls += cur.deciphered ? " is-cursor-cyan" : " is-cursor";
       html += '<span class="' + cls + '">' + C.esc(ch) + "</span>";
     }
     box.innerHTML = html;
@@ -448,13 +540,14 @@
   function updateArcHud() {
     if (!run) return;
     var hearts = "";
+    var slots = Math.max(run.baseHp, run.hp);
     for (var i = 0; i < run.hp; i++) hearts += "❤️";
-    for (var j = run.hp; j < 3; j++) hearts += "🖤";
+    for (var j = run.hp; j < slots; j++) hearts += "🖤";
     $("arcHudHp").textContent = hearts + (run.shield ? " 🛡️" : "");
     $("arcHudScore").textContent = String(run.score);
 
     var tier = weaponTier();
-    var wNames = { 1: "LV.1 電漿砲", 2: "LV.2 雙管雷射", 3: "LV.3 過載巨砲" };
+    var wNames = { 1: "LV.1 戰術步槍", 2: "LV.2 雙管針刺砲", 3: "LV.3 斯巴達雷射" };
     $("arcHudWeapon").textContent = wNames[tier];
     var comboEl = $("arcHudCombo");
     comboEl.textContent = run.combo + " COMBO";
@@ -465,20 +558,34 @@
       ? (Math.min(run.wordsDone + 1, run.stageTarget) + " / " + run.stageTarget)
       : ("擊破 " + run.kills);
 
-    var pct = Math.min(100, Math.round((run.empCharge / EMP_MAX_KILLS) * 100));
+    var pct = Math.min(100, Math.round((run.empCharge / run.empMax) * 100));
     $("arcEmpFill").style.width = pct + "%";
     var ready = pct >= 100 && run.phase === "running";
     $("btnArcEmp").disabled = !ready;
     $("btnArcEmp").classList.toggle("is-ready", ready);
     $("arcEmpText").textContent = ready ? "⚡ EMP 就緒!" : ("⚡ EMP " + pct + "%");
 
+    // 閃避按鈕狀態
+    var dodgeBtn = $("btnArcDodge");
+    if (dodgeBtn) {
+      var canDodge = run.phase === "running" && run.dodges > 0 && !!run.enemy;
+      dodgeBtn.disabled = !canDodge;
+      var progTxt = run.dodges < run.dodgeMax ? " (" + run.dodgeKillProg + "/" + run.cls.dodgeReloadKills + ")" : "";
+      dodgeBtn.innerHTML = "🌀 閃避 ×" + run.dodges + progTxt + ' <kbd>Alt+N</kbd>';
+    }
+
     // Buff pills
-    var buffs = [];
-    if (run.shield) buffs.push('<span class="arc-buff-pill">🛡️ 能量護盾</span>');
+    var buffs = ['<span class="arc-buff-pill">' + core().esc(run.cls.badge) + "</span>"];
+    if (run.shield) {
+      buffs.push('<span class="arc-buff-pill">🛡️ 蜂巢護盾</span>');
+    } else if (run.cls.autoRechargeHits > 0) {
+      buffs.push('<span class="arc-buff-pill buff-slow">🛡️ 護盾充能 ' + run.shieldCleanHits + "/" + run.cls.autoRechargeHits + "</span>");
+    }
+    if (run.cur && run.cur.deciphered) buffs.push('<span class="arc-buff-pill buff-power">🔍 VISR 破譯投影</span>');
     if (run.empFreezeTimer > 0) buffs.push('<span class="arc-buff-pill buff-slow">⚡ EMP 凍結 ' + Math.ceil(run.empFreezeTimer) + "s</span>");
     if (run.slowTimer > 0) buffs.push('<span class="arc-buff-pill buff-slow">⏱️ 時間緩速 ' + Math.ceil(run.slowTimer) + "s</span>");
     if (run.powerShots > 0) buffs.push('<span class="arc-buff-pill buff-power">⚡ 雙倍火力 x' + run.powerShots + "</span>");
-    if (tier >= 3) buffs.push('<span class="arc-buff-pill buff-overdrive">🔥 OVERDRIVE 過載</span>');
+    if (tier >= 3) buffs.push('<span class="arc-buff-pill buff-overdrive">🔥 斯巴達雷射</span>');
     $("arcBuffBar").innerHTML = buffs.join("");
   }
 
@@ -505,7 +612,7 @@
     var chance = enemyType === "boss" ? 1.0 : (enemyType === "elite" ? 0.6 : 0.34);
     if (Math.random() > chance) return;
     var kinds;
-    if (run.hp < 3) kinds = ["hp", "hp", "shield", "slow", "power"];
+    if (run.hp < run.baseHp) kinds = ["hp", "hp", "shield", "slow", "power"];
     else if (!run.shield) kinds = ["shield", "shield", "slow", "power", "hp"];
     else kinds = ["power", "slow", "hp", "shield"];
     var kind = kinds[Math.floor(Math.random() * kinds.length)];
@@ -517,20 +624,22 @@
     if (kind === "hp") {
       if (run.hp < run.maxHp) {
         run.hp++;
-        addPopup(0.18, 0.42, "❤️ +1 HP!", "#ff4d79");
+        addPopup(0.18, 0.40, "❤️ +1 HP!", "#ff4d79");
       } else {
         run.score += 150;
-        addPopup(0.18, 0.42, "❤️ 滿血 +150!", "#ffd300");
+        addPopup(0.18, 0.40, "❤️ 滿血 +150!", "#ffd300");
       }
     } else if (kind === "shield") {
       run.shield = true;
-      addPopup(0.18, 0.42, "🛡️ 獲得護盾!", "#00f0ff");
+      run.shieldCleanHits = 0;
+      run.hero.shieldRechargeAnim = 0.55;
+      addPopup(0.18, 0.40, "🛡️ 獲得蜂巢護盾!", "#00f0ff");
     } else if (kind === "slow") {
       run.slowTimer = Math.max(run.slowTimer, 12);
-      addPopup(0.18, 0.42, "⏱️ 敵人緩速 12s!", "#7ee8ff");
+      addPopup(0.18, 0.40, "⏱️ 敵人緩速 12s!", "#7ee8ff");
     } else if (kind === "power") {
       run.powerShots += 2;
-      addPopup(0.18, 0.42, "⚡ 雙倍火力 x2!", "#ffd300");
+      addPopup(0.18, 0.40, "⚡ 雙倍火力 x2!", "#ffd300");
     }
     updateArcHud();
   }
@@ -553,9 +662,9 @@
         AU.playLaser(2);
         AU.playExplosion(false);
         var ex = run.enemy ? run.enemy.x : 0.4;
-        run.beams.push({ x1: 0.2, y1: 0.62, x2: ex, y2: 0.58, tier: 2, life: 0.25, maxLife: 0.25, color: "#39ff14" });
-        spawnExplosion(ex, 0.58, "#39ff14", 24, false);
-        addPopup(ex, 0.4, "⚡ 反擊擊破！", "#39ff14");
+        run.beams.push({ x1: 0.21, y1: 0.58, x2: ex, y2: 0.56, tier: 2, life: 0.25, maxLife: 0.25, color: "#39ff14" });
+        spawnExplosion(ex, 0.56, "#39ff14", 24, false);
+        addPopup(ex, 0.38, "⚡ 反擊擊破！", "#39ff14");
         run.hero.dashTimer = 0.45;
         run.shake = 0.22;
         run.phase = "clearing";
@@ -578,7 +687,6 @@
     var res = C.evaluateSubmission($("arcInput").value, item, cur.reveal);
     if (res.status === "empty") { focusArcInput(); return; }
 
-    // 同義字重試（不加速敵人、不斷連擊）
     if (res.status === "synonym_retry") {
       AU.playSynonymRetry();
       showArcFeedback("is-info", "💡 同義字！請換本題拼法",
@@ -589,7 +697,6 @@
 
     var ok = res.status === "correct" || res.status === "synonym_correct";
     if (!ok) {
-      // 卡彈！敵人微加速逼近，玩家可立刻修改重射
       AU.playMisfire();
       run.misses++;
       if (run.enemy) {
@@ -599,70 +706,117 @@
       inpBad.classList.add("is-misfire");
       setTimeout(function () { inpBad.classList.remove("is-misfire"); }, 280);
       $("arcQCard").classList.remove("shake"); void $("arcQCard").offsetWidth; $("arcQCard").classList.add("shake");
-      addPopup(0.24, 0.48, "卡彈! MISFIRE", "#ff4d4d");
+      addPopup(0.25, 0.46, "卡彈! MISFIRE", "#ff4d4d");
       showArcFeedback("is-bad", "💥 卡彈！敵人加速逼近中", "剛才拼的是 <b>" + C.esc(res.input) + "</b>，快修正再按 Enter 開火！");
       inpBad.focus(); inpBad.select();
       return;
     }
 
-    // 命中！！
+    // 命中！（區分「正常擊中」與「VISR 全字破譯保命擊中」）
+    var usedDecipher = !!cur.deciphered;
     run.hits++;
     run.wordsDone++;
-    if (!cur.hints) {
-      run.combo++;
-      if (run.combo > run.maxCombo) run.maxCombo = run.combo;
-    }
-    C.recordStat(item, true);
-
-    var tier = weaponTier();
-    var hasPower = run.powerShots > 0;
-    if (hasPower) run.powerShots--;
-    var dmg = 1 + (tier >= 3 ? 1 : 0) + (hasPower ? 1 : 0);
-    run.empCharge = Math.min(EMP_MAX_KILLS, run.empCharge + 1);
 
     var sc = CFG.SCORING;
     var diffMult = sc.diffMultiplier[run.difficulty] || 1;
-    var tierMult = tier >= 3 ? 1.8 : (tier === 2 ? 1.35 : 1.0);
-    var pwrMult = hasPower ? 1.5 : 1.0;
-    var hintMult = cur.hints ? Math.max(0.3, 1 - 0.25 * cur.hints) : 1.0;
-    var pts = Math.round((sc.base + Math.min(200, run.combo * 20)) * diffMult * tierMult * pwrMult * hintMult);
+    var clsMult = run.cls.scoreMult || 1.0;
+    var tier, dmg, pts, beamColor;
+
+    if (usedDecipher) {
+      // 破譯保命：斷連擊、拿 25% 保底分、只扣 1 血、單字收入錯題本以便複習！
+      run.combo = 0;
+      run.shieldCleanHits = 0;
+      C.recordStat(item, false);
+      run.wrongItems.push(item);
+      tier = 1;
+      dmg = 1;
+      pts = Math.max(15, Math.round(sc.base * diffMult * clsMult * 0.25));
+      beamColor = "#7ee8ff";
+    } else {
+      if (!cur.hints) {
+        run.combo++;
+        if (run.combo > run.maxCombo) run.maxCombo = run.combo;
+      }
+      C.recordStat(item, true);
+      tier = weaponTier();
+      var hasPower = run.powerShots > 0;
+      if (hasPower) run.powerShots--;
+      dmg = 1 + (tier >= 3 ? 1 : 0) + (hasPower ? 1 : 0);
+      run.empCharge = Math.min(run.empMax, run.empCharge + 1);
+
+      // 重裝泰坦型被動：破盾後無傷連中 4 題自動回充蜂巢護盾！
+      if (run.cls.autoRechargeHits > 0 && !run.shield) {
+        run.shieldCleanHits++;
+        if (run.shieldCleanHits >= run.cls.autoRechargeHits) {
+          run.shield = true;
+          run.shieldCleanHits = 0;
+          run.hero.shieldRechargeAnim = 0.7;
+          AU.playShieldRecharge();
+          run.shockwaves.push({ x: 0.16, y: 0.58, r: 0.01, maxR: 0.22, life: 0.45, maxLife: 0.45, color: "#00f0ff" });
+          addPopup(0.18, 0.30, "🛡️ 護盾自動回充！", "#00f0ff");
+        }
+      }
+
+      var tierMult = tier >= 3 ? 1.8 : (tier === 2 ? 1.35 : 1.0);
+      var pwrMult = hasPower ? 1.5 : 1.0;
+      var hintMult = cur.hints ? Math.max(0.3, 1 - 0.25 * cur.hints) : 1.0;
+      pts = Math.round((sc.base + Math.min(200, run.combo * 20)) * diffMult * clsMult * tierMult * pwrMult * hintMult);
+      beamColor = tier >= 3 ? "#ff3b2e" : (tier === 2 ? "#d946ef" : "#00f0ff");
+    }
+
     run.score += pts;
 
     var ex2 = run.enemy ? run.enemy.x : 0.7;
-    var ey2 = run.enemy && run.enemy.type === "boss" ? 0.50 : 0.60;
-    var beamColor = tier >= 3 ? "#ff2e97" : (tier === 2 ? "#b967ff" : "#00f0ff");
-    run.beams.push({ x1: 0.20, y1: 0.62, x2: ex2, y2: ey2, tier: tier, life: 0.24, maxLife: 0.24, color: beamColor });
-    run.hero.recoil = 0.16;
+    var ey2 = run.enemy && run.enemy.type === "boss" ? 0.50 : 0.58;
+    run.beams.push({ x1: 0.22, y1: tier >= 3 ? 0.52 : 0.58, x2: ex2, y2: ey2, tier: tier, life: 0.26, maxLife: 0.26, color: beamColor });
+    run.hero.recoil = tier >= 3 ? 0.24 : 0.15;
     AU.playLaser(tier);
-    if (run.combo === 3 || run.combo === 6) AU.playCombo(run.combo);
+    if (!usedDecipher && (run.combo === 3 || run.combo === 6)) AU.playCombo(run.combo);
     if (C.prefs.autoSpeak) AU.speak(item.word);
 
     run.enemy.hp -= dmg;
     run.enemy.hitFlash = 0.25;
 
     if (run.enemy.hp <= 0) {
-      // 擊破敵人！
       var isBoss = run.enemy.type === "boss";
       run.kills++;
+
+      // 擊殺累積回充「極限滑鏟閃避」次數！
+      if (run.dodges < run.dodgeMax) {
+        run.dodgeKillProg++;
+        if (run.dodgeKillProg >= run.cls.dodgeReloadKills) {
+          run.dodgeKillProg = 0;
+          run.dodges++;
+          addPopup(0.18, 0.34, "🌀 閃避充能 +1!", "#d8b4fe");
+        }
+      } else {
+        run.dodgeKillProg = 0;
+      }
+
       AU.playExplosion(isBoss);
-      spawnExplosion(ex2, ey2, isBoss ? "#ffd300" : beamColor, isBoss ? 48 : 26, isBoss);
-      run.shake = isBoss ? 0.45 : 0.22;
+      spawnExplosion(ex2, ey2, isBoss ? "#ffd300" : beamColor, isBoss ? 52 : 28, isBoss);
+      run.shake = isBoss ? 0.48 : 0.22;
       run.hero.dashTimer = isBoss ? 0.85 : 0.5;
-      maybeDropLoot(ex2, ey2, run.enemy.type);
+      if (!usedDecipher) maybeDropLoot(ex2, ey2, run.enemy.type);
 
       if (isBoss) {
         run.bossKills++;
-        run.score += 500;
+        var bossBonus = Math.round(500 * clsMult);
+        run.score += bossBonus;
         if (run.hp < run.maxHp) run.hp++;
-        addPopup(ex2, 0.34, "💥 BOSS 擊墜! +500 ❤️", "#ffd300");
+        addPopup(ex2, 0.32, "💥 聖甲蟲擊墜! +" + bossBonus + " ❤️", "#ffd300");
         run.sector++;
         run.waveInSector = 0;
       } else {
-        addPopup(ex2, 0.42, (dmg >= 2 ? "CRIT! " : "") + "+" + pts, tier >= 3 ? "#ff2e97" : "#39ff14");
+        var popTxt = usedDecipher ? ("🔍 破譯保命 +" + pts) : ((dmg >= 2 ? "SPARTAN LASER! " : "") + "+" + pts);
+        addPopup(ex2, 0.42, popTxt, usedDecipher ? "#7ee8ff" : (tier >= 3 ? "#ffd300" : "#39ff14"));
         run.waveInSector++;
       }
 
-      if (res.status === "synonym_correct") {
+      if (usedDecipher) {
+        showArcFeedback("is-info", "🔍 破譯副武器擊破！ +" + pts,
+          "已將 <b>" + C.esc(item.word) + "</b>（" + C.esc(item.pos) + " " + C.esc(item.meaning) + "）加入錯題本方便課後複習！");
+      } else if (res.status === "synonym_correct") {
         showArcFeedback("is-good", "✨ 同義字命中！ +" + pts, "輸入 <b>" + C.esc(res.input) + "</b>（原字：" + C.esc(item.word) + "）" + C.relatedSynonymsHtml(item));
       } else {
         $("arcFeedback").classList.add("hidden");
@@ -678,14 +832,12 @@
         afterEnemyCleared(isBoss);
       }, isBoss ? 520 : 280);
     } else {
-      // Boss / 精英怪受創但還沒死：擊退＋換下一題繼續猛攻！
       AU.playExplosion(false);
       spawnExplosion(ex2, ey2, "#ffd300", 18, false);
       run.shake = 0.18;
       run.enemy.x = Math.min(0.84, run.enemy.x + 0.22);
-      addPopup(ex2, 0.38, (dmg >= 2 ? "過載重擊 -" + dmg + "!" : "命中 -" + dmg + "!") + " +" + pts, "#ffd300");
+      addPopup(ex2, 0.38, (usedDecipher ? "破譯射擊 -1! +" : (dmg >= 2 ? "雷射重擊 -" + dmg + "! +" : "命中 -" + dmg + "! +")) + pts, "#ffd300");
       if (run.mode === "stage" && run.wordsDone >= run.stageTarget) {
-        // 避免 stageTarget 與實際剩餘血量不一致
         run.enemy.hp = 0;
         run.kills++;
         run.bossKills++;
@@ -705,6 +857,103 @@
     spawnNextEnemy();
   }
 
+  // ------------------------------------------------------------ 二合一「💡 雷達 → 🔍 全字破譯」與「🌀 極限滑鏟閃避」
+  function activateDecipher() {
+    if (!run || !run.cur || run.phase !== "running" || run.cur.deciphered || run.cur.needsCorrection) return;
+    var C = core();
+    var cur = run.cur;
+    cur.deciphered = true;
+    run.hero.scanTimer = 1.1;
+    AU.playDecipher();
+
+    // VISR 掃描震波微幅推開敵人，確保貼臉時開啟也有足夠秒數打完字！
+    if (run.enemy) {
+      run.enemy.x = Math.min(0.90, run.enemy.x + 0.16);
+    }
+    run.shockwaves.push({ x: 0.18, y: 0.52, r: 0.02, maxR: 0.45, life: 0.42, maxLife: 0.42, color: "#00f0ff" });
+    addPopup(0.30, 0.36, "🔍 VISR 全字破譯！快照打保命", "#7ee8ff");
+
+    var inp = $("arcInput");
+    inp.value = "";
+    inp.placeholder = "照著上方淡青色字母快打「" + cur.item.word + "」按 Enter 保命！";
+    syncHintButton();
+    renderArcTiles();
+    updateArcHud();
+    showArcFeedback("is-info", "🔍 VISR 破譯投影已啟動（斷連擊・25% 保底分・收進錯題本）",
+      '<div>趁敵人撞上前照打 <b class="corr-inline-word">' + C.esc(cur.item.word) + "</b>（" + C.esc(cur.item.pos) + " " + C.esc(cur.item.meaning) + "）開火保命！</div>");
+    focusArcInput();
+  }
+
+  function useArcHint() {
+    if (!run || !run.cur || run.phase !== "running" || run.cur.needsCorrection || run.cur.deciphered) return;
+    var cur = run.cur, t = cur.item.word;
+    var cands = [];
+    for (var i = 0; i < t.length; i++) if (/[A-Za-z]/.test(t[i]) && !cur.reveal.has(i)) cands.push(i);
+
+    // 第 1 下（且剩餘未知字母 > 1）：開 1 字母雷達（不斷連擊）；第 2 下（或只剩 1 未知字母）：直接啟動 VISR 全字破譯！
+    if (cur.hints === 0 && cands.length > 1) {
+      cur.reveal.add(cands[Math.floor(Math.random() * cands.length)]);
+      cur.hints++;
+      AU.playHint();
+      syncHintButton();
+      renderArcTiles();
+      addPopup(0.24, 0.44, "💡 雷達揭開 1 字（再按 Alt+H 全字破譯）", "#ffd300");
+      focusArcInput();
+      return;
+    }
+    activateDecipher();
+  }
+
+  function useArcDodge() {
+    if (!run || !run.cur || !run.enemy || run.phase !== "running" || run.dodges <= 0) return;
+    var C = core();
+    var cur = run.cur;
+    var item = cur.item;
+    var isBoss = run.enemy.type === "boss";
+
+    run.dodges--;
+    run.dodgesUsed++;
+    run.combo = 0;
+    run.shieldCleanHits = 0;
+    run.hero.slideTimer = 0.62;
+    run.hero.dashTimer = 0.62;
+    AU.playDodge(run.cls.hasSword);
+    C.recordStat(item, false);
+    run.wrongItems.push(item);
+
+    // 地面噴射滑鏟火花
+    spawnExplosion(0.18, 0.72, run.cls.hasSword ? "#ff2e97" : "#00f0ff", 18, false);
+
+    if (isBoss) {
+      // 對 BOSS 極限閃避：不扣 BOSS 血、不扣自己血，拉開距離並換一個新單字！
+      run.enemy.x = 0.86;
+      addPopup(0.26, 0.36, (run.cls.hasSword ? "🗡️ 光刃閃避！" : "🌀 噴射閃避！") + " 換新單字", "#d8b4fe");
+      loadArcQuestion(true);
+      showArcFeedback("is-info", "🌀 極限閃避 BOSS 攻擊！（已拉開距離並切換新單字）",
+        '<div>剛才閃過的單字：<b class="corr-inline-word">' + C.esc(item.word) + "</b>（" + C.esc(item.pos) + " " + C.esc(item.meaning) + "，已收入錯題本）</div>");
+    } else {
+      // 對一般／菁英敵人：帥氣滑鏟穿過敵人！
+      addPopup(0.26, 0.36, run.cls.hasSword ? "🗡️ 光刃幻影閃避！" : "🌀 極限滑鏟閃避！", "#00f0ff");
+      run.waveInSector++;
+      if (run.mode === "stage") {
+        // 推進前鋒波次，但絕不跳過關底 3 血魔王
+        var maxVanguard = Math.max(0, run.stageTarget - 3);
+        if (run.wordsDone < maxVanguard) run.wordsDone++;
+      }
+      run.phase = "clearing";
+      run.enemy = null;
+      updateArcHud();
+      var missedWord = item;
+      setTimeout(function () {
+        if (!run || run.finished) return;
+        run.phase = "running";
+        spawnNextEnemy();
+        showArcFeedback("is-info", "🌀 滑鏟閃過敵人！（未扣血・已收入錯題本）",
+          '<div>剛才閃過的單字：<b class="corr-inline-word">' + C.esc(missedWord.word) + "</b>（" + C.esc(missedWord.pos) + " " + C.esc(missedWord.meaning) + "）</div>");
+      }, 300);
+    }
+  }
+
   // ------------------------------------------------------------ 撞擊處理
   function handleCollision() {
     if (!run || !run.enemy || run.phase !== "running") return;
@@ -712,23 +961,26 @@
     var cur = run.cur;
     var item = cur.item;
 
-    // 有護盾 → 免費擋下並擊退敵人！
+    // Halo 六角蜂巢護盾擋下撞擊＋破盾警示音！
     if (run.shield) {
       run.shield = false;
-      AU.playEmp();
-      run.shockwaves.push({ x: 0.18, y: 0.6, r: 0.02, maxR: 0.28, life: 0.45, maxLife: 0.45, color: "#00f0ff" });
-      run.enemy.x = 0.68;
-      run.shake = 0.2;
-      addPopup(0.24, 0.38, "🛡️ 護盾擋下攻擊！", "#00f0ff");
+      run.shieldCleanHits = 0;
+      run.hero.shieldBreakFlash = 0.65;
+      AU.playShieldBreak();
+      spawnExplosion(0.18, 0.56, "#00f0ff", 22, false);
+      run.shockwaves.push({ x: 0.18, y: 0.58, r: 0.02, maxR: 0.30, life: 0.45, maxLife: 0.45, color: "#00f0ff" });
+      run.enemy.x = 0.70;
+      run.shake = 0.24;
+      addPopup(0.26, 0.36, "🛡️ 護盾破碎擋下攻擊！", "#00f0ff");
       updateArcHud();
       return;
     }
 
-    // 直接受擊扣血
     run.hp--;
     run.combo = 0;
+    run.shieldCleanHits = 0;
     run.misses++;
-    run.wordsDone++;
+    if (run.enemy.type !== "boss") run.wordsDone++;
     run.hero.hurtTimer = 0.55;
     run.shake = 0.4;
     run.redFlash = 0.45;
@@ -745,13 +997,13 @@
       return;
     }
 
-    // 進入時間凍結（訂正反擊或 1.5 秒顯示正解）
     run.phase = "frozen";
     var rawTyped = $("arcInput").value;
     if (C.prefs.autoSpeak) AU.speak(item.word);
 
     if (C.prefs.requireCorrection !== false) {
       cur.needsCorrection = true;
+      cur.deciphered = false;
       cur.wrongAttempt = rawTyped.trim().toLowerCase().replace(/\s+/g, " ");
       cur.timedOut = true;
       cur.wrongCount = renderArcWrongTopTiles(cur.wrongAttempt, item.word, true);
@@ -762,56 +1014,61 @@
       inp.readOnly = false;
       inp.placeholder = "時間暫停！照著下排打「" + item.word + "」發射反擊砲";
       $("btnArcFire").innerHTML = '⚡ 反擊 <kbd>Enter</kbd>';
-      $("btnArcHint").disabled = true;
+      syncHintButton();
+      updateArcHud();
       showArcFeedback("is-bad", "⏸ 遭受撞擊！時間暫停 — 反擊訂正",
-        '<div>請重打正確拼字 <b class="corr-inline-word">' + C.esc(item.word) + "</b>（" + C.esc(item.pos) + " " + C.esc(item.meaning) + "）發射反擊砲繼續衝刺！</div>" + C.relatedSynonymsHtml(item));
+        '<div>請重打正確拼字 <b class="corr-inline-word">' + C.esc(item.word) + "</b>（" + C.esc(item.pos) + " " + C.esc(item.meaning) + "）發射反擊砲！</div>" + C.relatedSynonymsHtml(item));
       focusArcInput();
     } else {
       cur.wrongAttempt = rawTyped.trim().toLowerCase().replace(/\s+/g, " ");
       renderArcWrongTopTiles(cur.wrongAttempt, item.word, true);
       renderArcCorrectionTiles(true);
       $("arcInput").readOnly = true;
+      syncHintButton();
+      updateArcHud();
       showArcFeedback("is-bad", "💔 遭受撞擊 — 正確拼字",
         '<div><b class="corr-inline-word">' + C.esc(item.word) + "</b>（" + C.esc(item.pos) + " " + C.esc(item.meaning) + "）</div>" + C.relatedSynonymsHtml(item));
       var enemyRef = run.enemy;
       run.autoResumeTimer = setTimeout(function () {
         if (!run || run.finished || run.enemy !== enemyRef) return;
-        run.enemy = null;
-        run.phase = "running";
-        afterEnemyCleared(false);
+        if (run.enemy && run.enemy.type === "boss") {
+          run.enemy.x = 0.84;
+          run.phase = "running";
+          loadArcQuestion(true);
+        } else {
+          run.enemy = null;
+          run.phase = "running";
+          afterEnemyCleared(false);
+        }
       }, 1500);
     }
   }
 
-  // ------------------------------------------------------------ 雷達提示 & EMP 大招 & 暫停
-  function useArcHint() {
-    if (!run || !run.cur || run.phase !== "running" || run.cur.needsCorrection) return;
-    var C = core();
-    var cur = run.cur, t = cur.item.word;
-    var cands = [];
-    for (var i = 0; i < t.length; i++) if (/[A-Za-z]/.test(t[i]) && !cur.reveal.has(i)) cands.push(i);
-    if (cands.length <= 1) { C.toast("只剩最後一個字母了，快開火！"); focusArcInput(); return; }
-    cur.reveal.add(cands[Math.floor(Math.random() * cands.length)]);
-    cur.hints++;
-    AU.playHint();
-    renderArcTiles();
-    addPopup(0.24, 0.45, "💡 雷達揭開 1 字母", "#ffd300");
-    focusArcInput();
-  }
+  // 對 BOSS 受擊反擊訂正成功後：擊退 BOSS 並換下一題（不能因為被 BOSS 撞一下反擊就直接秒殺 3 血 BOSS！）
+  var _origAfterCleared = afterEnemyCleared;
+  afterEnemyCleared = function (wasBoss) {
+    if (run && run.enemy && run.enemy.type === "boss" && run.enemy.hp > 0) {
+      run.enemy.x = 0.84;
+      loadArcQuestion(true);
+      return;
+    }
+    _origAfterCleared(wasBoss);
+  };
 
+  // ------------------------------------------------------------ EMP 大招 & 暫停
   function triggerEmp() {
-    if (!run || run.phase !== "running" || run.empCharge < EMP_MAX_KILLS) return;
+    if (!run || run.phase !== "running" || run.empCharge < run.empMax) return;
     run.empCharge = 0;
     run.empFreezeTimer = 6.0;
     AU.playEmp();
     run.shockwaves.push({ x: 0.16, y: 0.58, r: 0.02, maxR: 0.95, life: 0.65, maxLife: 0.65, color: "#00f0ff" });
-    addPopup(0.5, 0.32, "⚡ EMP 脈衝！凍結 6s + 2 提示", "#00f0ff");
+    addPopup(0.5, 0.30, "⚡ EMP 脈衝！凍結 6s + 2 提示", "#00f0ff");
 
-    // 額外揭開 2 個字母（不扣連擊）
-    if (run.cur && !run.cur.needsCorrection) {
+    if (run.cur && !run.cur.needsCorrection && !run.cur.deciphered) {
       var t = run.cur.item.word, cands = [];
       for (var i = 0; i < t.length; i++) if (/[A-Za-z]/.test(t[i]) && !run.cur.reveal.has(i)) cands.push(i);
       core().shuffle(cands).slice(0, 2).forEach(function (idx) { run.cur.reveal.add(idx); });
+      syncHintButton();
       renderArcTiles();
     }
     updateArcHud();
@@ -844,7 +1101,7 @@
     var C = core();
     var total = run.hits + run.misses;
     var acc = total ? Math.round((run.hits / total) * 100) : 0;
-    var stars = victory ? (run.hp >= 3 ? 3 : 2) : (run.kills >= 5 ? 2 : (run.kills >= 1 ? 1 : 0));
+    var stars = victory ? (run.hp >= run.baseHp ? 3 : 2) : (run.kills >= 5 ? 2 : (run.kills >= 1 ? 1 : 0));
     run.accuracy = acc;
     run.elapsed = Date.now() - run.startedAt;
 
@@ -853,7 +1110,7 @@
 
     $("arcResultTitle").textContent = victory
       ? (newBest ? "🎉 MISSION CLEAR + NEW BEST!" : "🎯 MISSION CLEAR!")
-      : (newBest ? "🔥 NEW HIGH SCORE!" : "💥 SYSTEM DOWN");
+      : (newBest ? "🔥 NEW HIGH SCORE!" : "💥 SPARTAN DOWN");
     $("arcResultStars").innerHTML = [1, 2, 3].map(function (n) {
       return '<span class="' + (n <= stars ? "star-on" : "star-off") + '">★</span>';
     }).join("");
@@ -865,10 +1122,10 @@
     if (run.wrongItems.length) {
       var uniq = [], seen = {};
       run.wrongItems.forEach(function (w) { if (!seen[w.id]) { seen[w.id] = 1; uniq.push(w); } });
-      $("arcResultWrongList").innerHTML = "<div>本次失誤／未擊破單字（已收入錯題本）：</div>" +
+      $("arcResultWrongList").innerHTML = "<div>本次破譯／閃避／受擊單字（已自動加入錯題本）：</div>" +
         uniq.map(function (w) { return '<span class="wrong-item">' + C.esc(w.word) + " ・ " + C.esc(w.meaning) + "</span>"; }).join("");
     } else {
-      $("arcResultWrongList").innerHTML = "<div>🔥 零失誤完美通關！全彈命中！</div>";
+      $("arcResultWrongList").innerHTML = "<div>🔥 斯巴達傳奇！零破譯零失誤完美通關！</div>";
     }
 
     var canSubmit = run.score > 0 && run.hits >= 1;
@@ -941,16 +1198,32 @@
   function updateWorld(dt) {
     if (run.phase === "paused") return;
 
-    // 更新景深背景捲動（衝刺與過載時高速加速！）
-    var dashBoost = run.hero.dashTimer > 0 ? 2.8 : (weaponTier() >= 3 ? 1.55 : 1.0);
+    var h = run.hero;
+    var dashBoost = h.dashTimer > 0 ? 2.8 : (weaponTier() >= 3 ? 1.55 : 1.0);
     var scrollMult = run.phase === "frozen" ? 0.08 : dashBoost;
     run.scenery.scroll = (run.scenery.scroll + dt * 0.11 * scrollMult) % 1;
     run.scenery.gridScroll = (run.scenery.gridScroll + dt * 1.45 * scrollMult) % 1;
 
-    if (run.hero.dashTimer > 0) run.hero.dashTimer = Math.max(0, run.hero.dashTimer - dt);
-    if (run.hero.hurtTimer > 0) run.hero.hurtTimer = Math.max(0, run.hero.hurtTimer - dt);
-    if (run.hero.recoil > 0) run.hero.recoil = Math.max(0, run.hero.recoil - dt);
-    if (run.phase !== "frozen") run.hero.runPhase += dt * (11 * scrollMult);
+    if (h.dashTimer > 0) h.dashTimer = Math.max(0, h.dashTimer - dt);
+    if (h.slideTimer > 0) h.slideTimer = Math.max(0, h.slideTimer - dt);
+    if (h.hurtTimer > 0) h.hurtTimer = Math.max(0, h.hurtTimer - dt);
+    if (h.recoil > 0) h.recoil = Math.max(0, h.recoil - dt);
+    if (h.scanTimer > 0) h.scanTimer = Math.max(0, h.scanTimer - dt);
+    if (h.shieldBreakFlash > 0) h.shieldBreakFlash = Math.max(0, h.shieldBreakFlash - dt);
+    if (h.shieldRechargeAnim > 0) h.shieldRechargeAnim = Math.max(0, h.shieldRechargeAnim - dt);
+
+    if (run.phase !== "frozen") {
+      h.runPhase += dt * (10.5 * scrollMult);
+      // 戰靴踏地火花微粒
+      var stepSign = Math.sin(h.runPhase) >= 0 ? 1 : -1;
+      if (stepSign !== h.lastStepSign && h.slideTimer <= 0) {
+        h.lastStepSign = stepSign;
+        run.particles.push({
+          x: h.x - 0.01, y: 0.74, vx: -0.14 - Math.random() * 0.1, vy: -0.06 - Math.random() * 0.08,
+          life: 0.22, maxLife: 0.22, size: 2, color: "#00f0ff"
+        });
+      }
+    }
     if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 1.6);
     if (run.redFlash > 0) run.redFlash = Math.max(0, run.redFlash - dt * 1.6);
 
@@ -959,7 +1232,6 @@
       if (run.bossBannerTimer <= 0) $("arcBanner").classList.add("hidden");
     }
 
-    // 狀態計時器
     var hudDirty = false;
     if (run.phase === "running") {
       if (run.slowTimer > 0) {
@@ -975,10 +1247,21 @@
     }
     if (hudDirty) updateArcHud();
 
-    // 敵人推進
+    // 敵人推進＋BOSS 半血戰損冒煙火花
     if (run.enemy && run.phase === "running") {
       run.enemy.bob += dt * 4.5;
       if (run.enemy.hitFlash > 0) run.enemy.hitFlash = Math.max(0, run.enemy.hitFlash - dt);
+      if (run.enemy.type === "boss" && run.enemy.hp <= run.enemy.maxHp * 0.55) {
+        run.enemy.smokeTimer -= dt;
+        if (run.enemy.smokeTimer <= 0) {
+          run.enemy.smokeTimer = 0.14;
+          run.particles.push({
+            x: run.enemy.x + (Math.random() - 0.5) * 0.06, y: 0.42,
+            vx: 0.04 + Math.random() * 0.06, vy: -0.18 - Math.random() * 0.1,
+            life: 0.45, maxLife: 0.45, size: 3.2, color: Math.random() < 0.4 ? "#ffd300" : "#ff5c39"
+          });
+        }
+      }
       if (run.empFreezeTimer <= 0) {
         var slowFactor = run.slowTimer > 0 ? 0.45 : 1.0;
         var dx = (0.76 / run.enemy.duration) * slowFactor * dt;
@@ -990,7 +1273,6 @@
       }
     }
 
-    // 戰利品磁吸飛向主角
     for (var li = run.loots.length - 1; li >= 0; li--) {
       var l = run.loots[li];
       l.t += dt * 1.55;
@@ -1000,11 +1282,10 @@
       } else {
         var ease = l.t * l.t;
         l.x = l.sx + (0.16 - l.sx) * ease;
-        l.y = l.sy + (0.60 - l.sy) * ease - Math.sin(l.t * Math.PI) * 0.22;
+        l.y = l.sy + (0.58 - l.sy) * ease - Math.sin(l.t * Math.PI) * 0.22;
       }
     }
 
-    // 光束、粒子、震波、飄字
     for (var bi = run.beams.length - 1; bi >= 0; bi--) {
       run.beams[bi].life -= dt;
       if (run.beams[bi].life <= 0) run.beams.splice(bi, 1);
@@ -1031,6 +1312,41 @@
     }
   }
 
+  // ------------------------------------------------------------ Halo 星環與高精細場景繪製
+  function drawHaloRing(ctx, W, H, horizonY, sec, dpr) {
+    ctx.save();
+    // 橫跨星空的巨型軌道星環（Halo Ringworld 透視弧帶）
+    ctx.beginPath();
+    ctx.moveTo(W * 0.56, horizonY);
+    ctx.quadraticCurveTo(W * 0.72, H * 0.34, W * 0.90, -H * 0.06);
+    ctx.lineTo(W * 0.945, -H * 0.06);
+    ctx.quadraticCurveTo(W * 0.79, H * 0.38, W * 0.65, horizonY);
+    ctx.closePath();
+
+    var rg = ctx.createLinearGradient(W * 0.60, horizonY, W * 0.92, 0);
+    rg.addColorStop(0, "rgba(0, 240, 255, 0.04)");
+    rg.addColorStop(0.45, "rgba(92, 230, 255, 0.26)");
+    rg.addColorStop(1, "rgba(255, 255, 255, 0.38)");
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    // 星環金屬雙外框光邊
+    ctx.strokeStyle = sec.ring || "#5ce6ff";
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1.6 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.56, horizonY);
+    ctx.quadraticCurveTo(W * 0.72, H * 0.34, W * 0.90, -H * 0.06);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.65, horizonY);
+    ctx.quadraticCurveTo(W * 0.79, H * 0.38, W * 0.945, -H * 0.06);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawWorld() {
     var cv = $("arcadeCanvas");
     if (!cv) return;
@@ -1041,6 +1357,7 @@
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     var ctx = cv.getContext("2d");
     var sec = SECTORS[(run.sector - 1) % SECTORS.length];
+    var horizonY = H * 0.76;
 
     ctx.save();
     if (run.shake > 0) {
@@ -1048,48 +1365,39 @@
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    // 1. 賽博夜空漸層
+    // 1. 夜空
     var grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, sec.skyTop);
-    grad.addColorStop(0.72, sec.skyBot);
+    grad.addColorStop(0.74, sec.skyBot);
     grad.addColorStop(1, "#050612");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
     // 2. 閃爍星空
     run.scenery.stars.forEach(function (st) {
-      var sx = ((st.x - run.scenery.scroll * 0.25 + 1) % 1) * W;
+      var sx = ((st.x - run.scenery.scroll * 0.22 + 1) % 1) * W;
       var sy = st.y * H;
-      ctx.globalAlpha = 0.4 + 0.5 * Math.sin(st.tw + run.hero.runPhase * 0.25);
+      ctx.globalAlpha = 0.38 + 0.52 * Math.sin(st.tw + run.hero.runPhase * 0.22);
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(sx, sy, st.r * dpr, st.r * dpr);
     });
     ctx.globalAlpha = 1;
 
-    // 3. 霓虹合成波太陽
-    var sunX = W * 0.78, sunY = H * 0.42, sunR = H * 0.24;
-    var sunG = ctx.createLinearGradient(sunX, sunY - sunR, sunX, sunY + sunR);
-    sunG.addColorStop(0, "#ffd300");
-    sunG.addColorStop(1, sec.accent);
-    ctx.fillStyle = sunG;
-    ctx.globalAlpha = 0.28;
-    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 1;
+    // 3. 巨型 Halo 軌道星環！
+    drawHaloRing(ctx, W, H, horizonY, sec, dpr);
 
-    // 4. 遠景賽博城市高樓捲動
-    var horizonY = H * 0.74;
+    // 4. 遠景 UNSC / 霓虹基地建築群
     run.scenery.towers.forEach(function (tw) {
       var tx = ((tw.x - run.scenery.scroll + 1.2) % 1.15 - 0.08) * W;
       var bw = tw.w * W, bh = tw.h * H;
       ctx.fillStyle = sec.tower;
       ctx.fillRect(tx, horizonY - bh, bw, bh);
       ctx.strokeStyle = sec.grid;
-      ctx.globalAlpha = 0.25;
+      ctx.globalAlpha = 0.22;
       ctx.lineWidth = Math.max(1, dpr);
       ctx.strokeRect(tx, horizonY - bh, bw, bh);
-      // 霓虹窗燈
       ctx.fillStyle = tw.winSeed % 2 ? sec.grid : sec.accent;
-      ctx.globalAlpha = 0.35;
+      ctx.globalAlpha = 0.32;
       for (var wy = horizonY - bh + 6 * dpr; wy < horizonY - 8 * dpr; wy += 10 * dpr) {
         if (((tw.winSeed + Math.floor(wy)) % 3) !== 0) {
           ctx.fillRect(tx + 4 * dpr, wy, bw - 8 * dpr, 3 * dpr);
@@ -1098,20 +1406,18 @@
     });
     ctx.globalAlpha = 1;
 
-    // 5. 透視霓虹網格賽道地板
+    // 5. 透視霓虹裝甲甲板賽道
     ctx.fillStyle = "#06081a";
     ctx.fillRect(0, horizonY, W, H - horizonY);
     ctx.strokeStyle = sec.grid;
     ctx.lineWidth = Math.max(1, 1.3 * dpr);
-    ctx.globalAlpha = 0.65;
+    ctx.globalAlpha = 0.7;
     ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
-    // 橫線
     for (var gy = 1; gy <= 4; gy++) {
       var py = horizonY + Math.pow(gy / 4, 1.6) * (H - horizonY);
-      ctx.globalAlpha = 0.25 + gy * 0.1;
+      ctx.globalAlpha = 0.24 + gy * 0.1;
       ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
     }
-    // 捲動縱線
     ctx.globalAlpha = 0.32;
     for (var gx = -2; gx <= 14; gx++) {
       var topX = ((gx - run.scenery.gridScroll) / 12) * W;
@@ -1120,27 +1426,26 @@
     }
     ctx.globalAlpha = 1;
 
-    // 緩速或 EMP 全場濾鏡
     if (run.empFreezeTimer > 0 || run.slowTimer > 0) {
       ctx.fillStyle = run.empFreezeTimer > 0 ? "rgba(0, 240, 255, 0.12)" : "rgba(126, 232, 255, 0.08)";
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 6. 繪製主角（賽博特工）
+    // 6. 高精細多關節斯巴達主角
     drawHero(ctx, W, H, horizonY, dpr);
 
-    // 7. 繪製敵人＋鎖定瞄準框＋血條
+    // 7. 高精細 Halo 敵人軍團
     if (run.enemy) drawEnemy(ctx, W, H, horizonY, dpr);
 
-    // 8. 繪製雷射光束
+    // 8. 雷射光束
     run.beams.forEach(function (b) {
       var a = Math.max(0, b.life / b.maxLife);
       ctx.save();
       ctx.globalAlpha = a;
       ctx.lineCap = "round";
-      var thick = (b.tier >= 3 ? 14 : (b.tier === 2 ? 8 : 5)) * dpr;
+      var thick = (b.tier >= 3 ? 16 : (b.tier === 2 ? 9 : 5.5)) * dpr;
       ctx.shadowColor = b.color;
-      ctx.shadowBlur = 18 * dpr;
+      ctx.shadowBlur = 20 * dpr;
       if (b.tier === 2) {
         ctx.strokeStyle = b.color; ctx.lineWidth = thick * 0.65;
         ctx.beginPath(); ctx.moveTo(b.x1 * W, b.y1 * H - 5 * dpr); ctx.lineTo(b.x2 * W, b.y2 * H - 5 * dpr); ctx.stroke();
@@ -1149,7 +1454,7 @@
       } else {
         ctx.strokeStyle = b.color; ctx.lineWidth = thick;
         ctx.beginPath(); ctx.moveTo(b.x1 * W, b.y1 * H); ctx.lineTo(b.x2 * W, b.y2 * H); ctx.stroke();
-        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = thick * 0.4;
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = thick * 0.42;
         ctx.beginPath(); ctx.moveTo(b.x1 * W, b.y1 * H); ctx.lineTo(b.x2 * W, b.y2 * H); ctx.stroke();
       }
       ctx.restore();
@@ -1188,7 +1493,7 @@
     });
     ctx.globalAlpha = 1;
 
-    // 12. 浮動傷害／戰利品文字
+    // 12. 浮動文字
     run.popups.forEach(function (pp) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
@@ -1201,183 +1506,560 @@
       ctx.restore();
     });
 
-    // 受傷紅閃
     if (run.redFlash > 0) {
       ctx.fillStyle = "rgba(255, 40, 60, " + (run.redFlash * 0.45) + ")";
       ctx.fillRect(0, 0, W, H);
     }
+    ctx.restore();
+  }
 
+  // ------------------------------------------------------------ 高精細多關節斯巴達特工 (Mjolnir Powered Armor)
+  function drawArticulatedLimb(ctx, x1, y1, x2, y2, x3, y3, w1, w2, darkCol, mainCol, lightCol) {
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // 黑色緊身內甲關節底層
+    ctx.strokeStyle = "#111625";
+    ctx.lineWidth = w1 + 1.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+    // 大腿/上臂主裝甲
+    ctx.strokeStyle = mainCol;
+    ctx.lineWidth = w1;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    // 小腿/前臂護脛裝甲
+    ctx.strokeStyle = lightCol;
+    ctx.lineWidth = w2;
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+    // 護膝/手肘裝甲塊
+    ctx.fillStyle = darkCol;
+    ctx.beginPath(); ctx.arc(x2, y2, w2 * 0.62, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawEnergySword(ctx, ox, oy, scale, angle) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(angle);
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 12 * scale;
+    // 劍柄
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-3 * scale, -4 * scale, 6 * scale, 8 * scale);
+    // Halo 經典雙叉電漿光刃
+    ctx.fillStyle = "#a5f3fc";
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = 1.4 * scale;
+    // 上刃
+    ctx.beginPath();
+    ctx.moveTo(3 * scale, -4.5 * scale);
+    ctx.lineTo(14 * scale, -6 * scale);
+    ctx.lineTo(28 * scale, -1.2 * scale);
+    ctx.lineTo(7 * scale, -1.2 * scale);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 下刃
+    ctx.beginPath();
+    ctx.moveTo(3 * scale, 4.5 * scale);
+    ctx.lineTo(14 * scale, 6 * scale);
+    ctx.lineTo(28 * scale, 1.2 * scale);
+    ctx.lineTo(7 * scale, 1.2 * scale);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
   function drawHero(ctx, W, H, groundY, dpr) {
     var h = run.hero;
-    var dashOff = h.dashTimer > 0 ? Math.sin(h.dashTimer * 6) * 0.05 : 0;
-    var hx = (h.x + dashOff - h.recoil * 0.08) * W;
-    var s = Math.min(H / 220, 1.15) * dpr;
-    var bob = Math.abs(Math.sin(h.runPhase)) * 5 * s;
-    var hy = groundY - bob;
+    var cls = run.cls;
+    var sliding = h.slideTimer > 0;
+    var dashOff = h.dashTimer > 0 ? Math.sin(h.dashTimer * 6) * 0.055 : 0;
+    var hx = (h.x + dashOff - h.recoil * 0.07) * W;
+    var s = Math.min(H / 220, 1.18) * dpr;
+    var bob = sliding ? 0 : Math.abs(Math.sin(h.runPhase)) * 4.5 * s;
+    var hy = groundY - bob + (sliding ? 11 * s : 0);
     var tier = weaponTier();
 
     ctx.save();
-    // 衝刺殘影
-    if (h.dashTimer > 0 || tier >= 3) {
-      ctx.globalAlpha = 0.25;
-      ctx.fillStyle = tier >= 3 ? "#ff2e97" : "#00f0ff";
-      ctx.fillRect(hx - 24 * s, hy - 42 * s, 16 * s, 32 * s);
+
+    // 1. 衝刺／滑鏟多重光學殘影
+    if (h.dashTimer > 0 || sliding || tier >= 3) {
+      for (var ai = 1; ai <= 2; ai++) {
+        ctx.globalAlpha = 0.18 / ai;
+        ctx.fillStyle = cls.hasSword ? "#ff2e97" : (tier >= 3 ? "#ffd300" : "#00f0ff");
+        ctx.beginPath();
+        ctx.ellipse(hx - ai * 16 * s, hy - 26 * s, 14 * s, (sliding ? 14 : 24) * s, sliding ? -0.45 : 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
     }
 
-    // 受傷閃爍
     if (h.hurtTimer > 0 && Math.floor(h.hurtTimer * 20) % 2 === 0) ctx.globalAlpha = 0.35;
 
-    // 霓虹披風
-    var capeWave = Math.sin(h.runPhase * 1.4) * 6 * s;
-    ctx.fillStyle = tier >= 3 ? "#ff2e97" : "#b967ff";
+    // 2. 背後推進背包＋離子噴射尾焰
+    var packX = hx - 11 * s, packY = hy - 37 * s;
+    ctx.fillStyle = cls.armorDark;
+    ctx.strokeStyle = cls.armorLight;
+    ctx.lineWidth = 1.4 * s;
+    ctx.fillRect(packX, packY, 8 * s, 17 * s);
+    ctx.strokeRect(packX, packY, 8 * s, 17 * s);
+    var flameLen = (sliding || h.dashTimer > 0 ? 28 : (11 + Math.sin(h.runPhase * 3) * 4)) * s;
+    var fg = ctx.createLinearGradient(packX, packY + 13 * s, packX - flameLen, packY + 18 * s);
+    fg.addColorStop(0, "#ffffff");
+    fg.addColorStop(0.35, "#00f0ff");
+    fg.addColorStop(1, "rgba(0, 240, 255, 0)");
+    ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.moveTo(hx - 4 * s, hy - 34 * s);
-    ctx.lineTo(hx - 28 * s, hy - 22 * s + capeWave);
-    ctx.lineTo(hx - 22 * s, hy - 12 * s + capeWave);
-    ctx.lineTo(hx - 2 * s, hy - 20 * s);
+    ctx.moveTo(packX, packY + 10 * s);
+    ctx.lineTo(packX - flameLen, packY + 17 * s);
+    ctx.lineTo(packX, packY + 16 * s);
     ctx.closePath(); ctx.fill();
 
-    // 雙腿奔跑動畫
-    var leg = Math.sin(h.runPhase) * 11 * s;
-    ctx.strokeStyle = "#00f0ff";
-    ctx.lineWidth = 4.5 * s;
-    ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(hx, hy - 16 * s); ctx.lineTo(hx + leg, hy); ctx.stroke();
-    ctx.strokeStyle = "#5c6bff";
-    ctx.beginPath(); ctx.moveTo(hx, hy - 16 * s); ctx.lineTo(hx - leg, hy); ctx.stroke();
+    // 暗影特戰型／過載模式：能量光帶披風
+    if (cls.hasSword || tier >= 3) {
+      var wave = Math.sin(h.runPhase * 1.6) * 6 * s;
+      ctx.fillStyle = cls.hasSword ? "rgba(255, 46, 151, 0.72)" : "rgba(255, 211, 0, 0.65)";
+      ctx.beginPath();
+      ctx.moveTo(hx - 6 * s, hy - 38 * s);
+      ctx.quadraticCurveTo(hx - 22 * s, hy - 32 * s + wave, hx - 34 * s, hy - 22 * s + wave);
+      ctx.lineTo(hx - 26 * s, hy - 15 * s + wave);
+      ctx.closePath(); ctx.fill();
+    }
 
-    // 身體盔甲
-    ctx.fillStyle = "#16204d";
-    ctx.strokeStyle = "#00f0ff";
-    ctx.lineWidth = 2 * s;
-    ctx.fillRect(hx - 8 * s, hy - 36 * s, 17 * s, 21 * s);
-    ctx.strokeRect(hx - 8 * s, hy - 36 * s, 17 * s, 21 * s);
+    // 3. 雙腿多關節奔跑／滑鏟運動學 (大腿 -> 護膝 -> 護脛 -> 磁力戰靴)
+    var hipX = hx, hipY = hy - 20 * s;
+    var p1 = h.runPhase, p2 = h.runPhase + Math.PI;
+    function drawLeg(phase, isBack) {
+      var kX, kY, fX, fY;
+      if (sliding) {
+        if (isBack) { kX = hipX - 10 * s; kY = hipY + 9 * s; fX = hipX - 22 * s; fY = hipY + 8 * s; }
+        else { kX = hipX + 13 * s; kY = hipY + 6 * s; fX = hipX + 27 * s; fY = hipY + 9 * s; }
+      } else {
+        var sw = Math.sin(phase);
+        var lift = Math.max(0, -Math.cos(phase));
+        kX = hipX + sw * 10 * s + 3 * s;
+        kY = hipY + 10 * s - lift * 4 * s;
+        fX = hipX + sw * 14 * s - lift * 4 * s;
+        fY = groundY - lift * 7 * s;
+      }
+      var mCol = isBack ? cls.armorDark : cls.armorMain;
+      var lCol = isBack ? cls.armorMain : cls.armorLight;
+      drawArticulatedLimb(ctx, hipX, hipY, kX, kY, fX, fY, 6.2 * s, 5.2 * s, cls.armorDark, mCol, lCol);
+      // 斯巴達重型戰靴
+      ctx.fillStyle = lCol;
+      ctx.strokeStyle = cls.armorDark;
+      ctx.lineWidth = 1.2 * s;
+      ctx.beginPath();
+      ctx.rect(fX - 3 * s, fY - 4.2 * s, 9.5 * s, 4.5 * s);
+      ctx.fill(); ctx.stroke();
+    }
+    drawLeg(p2, true);
+    drawLeg(p1, false);
 
-    // 賽博頭盔＋發光目鏡
-    ctx.fillStyle = "#1c2860";
-    ctx.beginPath(); ctx.arc(hx + 1 * s, hy - 44 * s, 10 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = tier >= 3 ? "#ffd300" : "#00f0ff";
-    ctx.fillRect(hx + 2 * s, hy - 47 * s, 9 * s, 4.5 * s);
+    // 4. 軀幹胸甲（Mjolnir 動力胸甲＋腰帶＋核心燈）
+    ctx.save();
+    if (sliding) { ctx.translate(hx, hy - 22 * s); ctx.rotate(-0.28); ctx.translate(-hx, -(hy - 22 * s)); }
 
-    // 電漿步槍
-    ctx.fillStyle = "#2b3575";
-    ctx.fillRect(hx + 6 * s, hy - 30 * s, 22 * s, 7 * s);
-    ctx.fillStyle = tier >= 3 ? "#ff2e97" : (tier === 2 ? "#b967ff" : "#00f0ff");
-    ctx.fillRect(hx + 20 * s, hy - 29 * s, 9 * s, 4 * s);
+    // 黑色腹部緊身裝甲
+    ctx.fillStyle = "#121826";
+    ctx.fillRect(hx - 6.5 * s, hy - 28 * s, 13 * s, 10 * s);
+    // 胸甲主體（倒梯形立體裝甲板）
+    ctx.fillStyle = cls.armorMain;
+    ctx.strokeStyle = cls.armorLight;
+    ctx.lineWidth = 1.6 * s;
+    ctx.beginPath();
+    ctx.moveTo(hx - 9.5 * s, hy - 40 * s);
+    ctx.lineTo(hx + 10.5 * s, hy - 40 * s);
+    ctx.lineTo(hx + 7.5 * s, hy - 25 * s);
+    ctx.lineTo(hx - 7.5 * s, hy - 25 * s);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 胸前發光反應燈
+    ctx.fillStyle = cls.trim;
+    ctx.fillRect(hx + 1 * s, hy - 35 * s, 6 * s, 2.5 * s);
 
-    // 蓄力能量光球（隨打字進度放大！）
+    // 5. 斯巴達標誌性頭盔＋金色／特戰反光面罩 (Mark VI Helmet)
+    var headX = hx + 1 * s, headY = hy - 48 * s;
+    ctx.fillStyle = cls.armorMain;
+    ctx.strokeStyle = cls.armorLight;
+    ctx.lineWidth = 1.6 * s;
+    ctx.beginPath();
+    ctx.moveTo(headX - 8.5 * s, headY + 6 * s);
+    ctx.lineTo(headX - 9 * s, headY - 4 * s);
+    ctx.lineTo(headX - 3 * s, headY - 9.5 * s);
+    ctx.lineTo(headX + 8 * s, headY - 8.5 * s);
+    ctx.lineTo(headX + 10.5 * s, headY - 3 * s); // 頭盔帽簷
+    ctx.lineTo(headX + 9.5 * s, headY + 6.5 * s); // 下顎護頰
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // 金屬漸層反光面罩
+    var vg = ctx.createLinearGradient(headX, headY - 5 * s, headX + 9 * s, headY + 3 * s);
+    vg.addColorStop(0, cls.visor1);
+    vg.addColorStop(0.55, cls.visor2);
+    vg.addColorStop(1, cls.visor1);
+    ctx.fillStyle = vg;
+    ctx.beginPath();
+    ctx.moveTo(headX + 1 * s, headY - 4.5 * s);
+    ctx.lineTo(headX + 9.5 * s, headY - 3.5 * s);
+    ctx.lineTo(headX + 8.5 * s, headY + 2.5 * s);
+    ctx.lineTo(headX + 2 * s, headY + 1.5 * s);
+    ctx.closePath(); ctx.fill();
+    // 頭盔帽簷陰影線與下巴裝甲塊
+    ctx.fillStyle = cls.armorDark;
+    ctx.fillRect(headX + 2 * s, headY + 2.8 * s, 7.5 * s, 3.5 * s);
+
+    // VISR 全字破譯全息掃描扇形光束
+    if (run.cur && run.cur.deciphered) {
+      var sg = ctx.createLinearGradient(headX + 10 * s, headY, headX + 120 * s, headY + 20 * s);
+      sg.addColorStop(0, "rgba(0, 240, 255, 0.36)");
+      sg.addColorStop(1, "rgba(0, 240, 255, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(headX + 9 * s, headY - 1 * s);
+      ctx.lineTo(headX + 125 * s, headY - 26 * s);
+      ctx.lineTo(headX + 125 * s, headY + 34 * s);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // 6. 武器繪製（LV.1 MA5戰術步槍 -> LV.2 雙管針刺磁軌砲 -> LV.3 M6 斯巴達雷射巨砲）
+    var gunX = hx + 5 * s, gunY = hy - 34 * s;
+    var muzX = gunX + 28 * s, muzY = gunY + 2 * s;
+
+    if (tier >= 3) {
+      // LV.3 M6 SPARTAN LASER（肩扛重型斯巴達雷射＋紅外線瞄準鎖定線）
+      gunX = hx - 8 * s; gunY = hy - 44 * s;
+      muzX = gunX + 42 * s; muzY = gunY + 4 * s;
+      ctx.fillStyle = "#333d29";
+      ctx.strokeStyle = "#9ca3af";
+      ctx.lineWidth = 1.4 * s;
+      ctx.fillRect(gunX, gunY, 38 * s, 10 * s);
+      ctx.strokeRect(gunX, gunY, 38 * s, 10 * s);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(gunX + 10 * s, gunY + 2 * s, 18 * s, 3 * s);
+      ctx.fillStyle = "#1f2937";
+      ctx.fillRect(gunX + 36 * s, gunY + 1.5 * s, 7 * s, 7 * s);
+      // 斯巴達雷射紅外線鎖定束
+      if (run.enemy && run.phase === "running") {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 50, 50, 0.55)";
+        ctx.lineWidth = 1.3 * s;
+        ctx.setLineDash([5 * s, 4 * s]);
+        ctx.beginPath();
+        ctx.moveTo(muzX, muzY);
+        ctx.lineTo(run.enemy.x * W, run.enemy.type === "boss" ? H * 0.50 : H * 0.58);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (tier === 2) {
+      // LV.2 雙管針刺磁軌砲（頂部發光紫粉針刺結晶）
+      ctx.fillStyle = "#29234a";
+      ctx.strokeStyle = "#c084fc";
+      ctx.lineWidth = 1.3 * s;
+      ctx.fillRect(gunX, gunY - 1 * s, 26 * s, 4 * s);
+      ctx.fillRect(gunX, gunY + 4.5 * s, 26 * s, 3.5 * s);
+      // 針刺結晶
+      ctx.fillStyle = "#f472b6";
+      for (var ni = 0; ni < 4; ni++) {
+        ctx.beginPath();
+        ctx.moveTo(gunX + (6 + ni * 4.5) * s, gunY - 1 * s);
+        ctx.lineTo(gunX + (7.5 + ni * 4.5) * s, gunY - 6.5 * s);
+        ctx.lineTo(gunX + (9 + ni * 4.5) * s, gunY - 1 * s);
+        ctx.closePath(); ctx.fill();
+      }
+      muzX = gunX + 27 * s; muzY = gunY + 3 * s;
+    } else {
+      // LV.1 UNSC MA5 戰術突擊步槍（經典犢牛式槍身＋青色彈藥螢幕）
+      ctx.fillStyle = "#262f40";
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(gunX - 2 * s, gunY + 6 * s);
+      ctx.lineTo(gunX + 3 * s, gunY - 1 * s);
+      ctx.lineTo(gunX + 23 * s, gunY - 1 * s);
+      ctx.lineTo(gunX + 26 * s, gunY + 3 * s);
+      ctx.lineTo(gunX + 24 * s, gunY + 6.5 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // MA5 青色數位瞄準計數器
+      ctx.fillStyle = "#00f0ff";
+      ctx.fillRect(gunX + 8 * s, gunY - 2.2 * s, 5 * s, 2.2 * s);
+      muzX = gunX + 27 * s; muzY = gunY + 2.5 * s;
+    }
+
+    // 7. 前臂雙關節托槍＋重型肩甲 (Shoulder Pauldron)
+    var shX = hx - 2 * s, shY = hy - 36 * s;
+    drawArticulatedLimb(ctx, shX, shY, hx + 5 * s, hy - 27 * s, gunX + 11 * s, gunY + 5 * s, 5.2 * s, 4.5 * s, cls.armorDark, cls.armorMain, cls.armorLight);
+
+    // 肩甲（重裝泰坦型擁有超厚重不對稱裝甲肩盾！）
+    ctx.fillStyle = cls.heavyPauldron ? cls.trim : cls.armorLight;
+    ctx.strokeStyle = cls.armorDark;
+    ctx.lineWidth = 1.4 * s;
+    var pw = (cls.heavyPauldron ? 13 : 9.5) * s, ph = (cls.heavyPauldron ? 11 : 8) * s;
+    ctx.fillRect(shX - pw * 0.45, shY - ph * 0.45, pw, ph);
+    ctx.strokeRect(shX - pw * 0.45, shY - ph * 0.45, pw, ph);
+
+    // 暗影特戰型：手臂雙叉電漿能量劍（滑鏟時揮出巨型新月光刃！）
+    if (cls.hasSword) {
+      drawEnergySword(ctx, hx + 12 * s, hy - 26 * s, s * (sliding ? 1.25 : 0.85), sliding ? -0.15 : 0.35);
+      if (sliding) {
+        ctx.save();
+        ctx.strokeStyle = "#00f0ff";
+        ctx.shadowColor = "#ff2e97";
+        ctx.shadowBlur = 16 * s;
+        ctx.lineWidth = 4 * s;
+        ctx.beginPath();
+        ctx.arc(hx + 22 * s, hy - 24 * s, 26 * s, -0.9, 0.85);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 8. 槍口蓄力電漿核心
     if (h.charge > 0 || run.powerShots > 0) {
-      var cr = (4 + h.charge * 10) * s;
-      var cColor = run.powerShots > 0 ? "#ffd300" : (tier >= 3 ? "#ff2e97" : "#00f0ff");
+      var cr = (3.8 + h.charge * (tier >= 3 ? 12 : 9)) * s;
+      var cColor = run.powerShots > 0 ? "#ffd300" : (tier >= 3 ? "#ff3b2e" : "#00f0ff");
       ctx.shadowColor = cColor;
-      ctx.shadowBlur = 14 * s;
+      ctx.shadowBlur = 15 * s;
       ctx.fillStyle = cColor;
-      ctx.globalAlpha = 0.75;
-      ctx.beginPath(); ctx.arc(hx + 31 * s, hy - 27 * s, cr, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath(); ctx.arc(muzX + 2 * s, muzY, cr, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(hx + 31 * s, hy - 27 * s, cr * 0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(muzX + 2 * s, muzY, cr * 0.45, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
     }
+    ctx.restore(); // end slide tilt
 
-    // 能量護盾罩
-    if (run.shield) {
-      ctx.strokeStyle = "#00f0ff";
-      ctx.fillStyle = "rgba(0, 240, 255, 0.14)";
-      ctx.lineWidth = 2.5 * s;
-      ctx.beginPath(); ctx.arc(hx + 4 * s, hy - 28 * s, 32 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 9. Halo 六角蜂巢能量護盾（含充能掃光與破盾電弧！）
+    if (run.shield || h.shieldBreakFlash > 0 || h.shieldRechargeAnim > 0) {
+      ctx.save();
+      var cx = hx + 3 * s, cy = hy - 28 * s, rx = 26 * s, ry = 32 * s;
+      if (h.shieldBreakFlash > 0) {
+        ctx.strokeStyle = "#7ee8ff";
+        ctx.lineWidth = 2.5 * s;
+        ctx.globalAlpha = h.shieldBreakFlash / 0.65;
+        ctx.setLineDash([5 * s, 6 * s]);
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.1, ry * 1.05, 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        var pulse = 0.13 + 0.05 * Math.sin(h.runPhase * 0.8);
+        if (h.shieldRechargeAnim > 0) pulse = 0.34;
+        ctx.fillStyle = "rgba(0, 240, 255, " + pulse + ")";
+        ctx.strokeStyle = "rgba(92, 238, 255, 0.82)";
+        ctx.lineWidth = 2.2 * s;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 六角蜂巢格紋點綴
+        ctx.strokeStyle = "rgba(180, 250, 255, 0.32)";
+        ctx.lineWidth = 1 * s;
+        for (var hi = -1; hi <= 1; hi++) {
+          ctx.beginPath();
+          ctx.arc(cx + hi * 9 * s, cy + (hi % 2) * 8 * s, 6 * s, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
+
     ctx.restore();
   }
 
+  // ------------------------------------------------------------ 高精細 Halo 敵人軍團 (Sentinel / Shade / Elite / Scarab)
   function drawEnemy(ctx, W, H, groundY, dpr) {
     var e = run.enemy;
     var ex = e.x * W;
-    var s = Math.min(H / 220, 1.15) * dpr;
-    var bob = Math.sin(e.bob) * 6 * s;
+    var s = Math.min(H / 220, 1.18) * dpr;
+    var bob = Math.sin(e.bob) * 5.5 * s;
     var isBoss = e.type === "boss";
-    var ey = isBoss ? (groundY - 52 * s + bob * 0.6) : (e.type === "drone" ? groundY - 46 * s + bob : groundY - 26 * s);
+    var ey = isBoss ? (groundY - 56 * s + bob * 0.4) : (e.type === "drone" ? groundY - 48 * s + bob : (e.type === "elite" ? groundY - 34 * s : groundY - 26 * s));
+    var flash = e.hitFlash > 0;
 
     ctx.save();
-    var primary = e.hitFlash > 0 ? "#ffffff" : (isBoss ? "#ff2e55" : (e.type === "elite" ? "#ffd300" : (e.type === "drone" ? "#ff2e97" : "#ff7b29")));
 
     if (isBoss) {
-      // 巨型機甲 BOSS
-      ctx.fillStyle = "#260919";
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 3 * s;
-      ctx.shadowColor = primary; ctx.shadowBlur = 16 * s;
-      ctx.fillRect(ex - 36 * s, ey - 38 * s, 72 * s, 68 * s);
-      ctx.strokeRect(ex - 36 * s, ey - 38 * s, 72 * s, 68 * s);
-      // 肩砲
-      ctx.fillRect(ex - 48 * s, ey - 28 * s, 14 * s, 18 * s);
-      ctx.strokeRect(ex - 48 * s, ey - 28 * s, 14 * s, 18 * s);
-      // 核心反應爐
-      ctx.fillStyle = "#ffd300";
-      ctx.beginPath(); ctx.arc(ex - 4 * s, ey - 6 * s, 14 * s, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(ex - 4 * s, ey - 6 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
-      // 上方 Boss 血條
+      // === 聖甲蟲號多足巨型機甲 (Covenant Scarab Assault Walker) ===
+      var hullMain = flash ? "#ffffff" : "#3a1245";
+      var hullTrim = flash ? "#ffffff" : "#c084fc";
+
+      // 4 條多關節重型機械步行足
+      [-28, -10, 12, 30].forEach(function (offX, idx) {
+        var step = Math.sin(e.bob * 1.4 + idx * 1.6) * 7 * s;
+        var jx = ex + (offX + (offX < 0 ? -12 : 12)) * s;
+        var jy = ey + 14 * s - Math.abs(step) * 0.3;
+        var fx = ex + (offX * 1.25) * s + step;
+        drawArticulatedLimb(ctx, ex + offX * s, ey + 16 * s, jx, jy, fx, groundY, 7 * s, 5.5 * s, "#190724", "#4c1d6e", hullTrim);
+      });
+
+      // 背部聚焦電漿主砲塔 (Focus Cannon)
+      ctx.fillStyle = "#260b33";
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 2.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(ex + 18 * s, ey - 28 * s);
+      ctx.lineTo(ex - 26 * s, ey - 46 * s);
+      ctx.lineTo(ex - 38 * s, ey - 38 * s);
+      ctx.lineTo(ex - 6 * s, ey - 22 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#39ff14";
+      ctx.shadowColor = "#39ff14"; ctx.shadowBlur = 12 * s;
+      ctx.beginPath(); ctx.arc(ex - 36 * s, ey - 41 * s, 5.5 * s, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
-      var bw = 90 * s, bh = 8 * s, bx = ex - bw / 2, by = ey - 54 * s;
-      ctx.fillStyle = "#120612"; ctx.fillRect(bx, by, bw, bh);
+
+      // 聖甲蟲流線裝甲主殼
+      ctx.fillStyle = hullMain;
+      ctx.strokeStyle = hullTrim;
+      ctx.lineWidth = 2.6 * s;
+      ctx.beginPath();
+      ctx.moveTo(ex - 44 * s, ey + 6 * s);
+      ctx.lineTo(ex - 30 * s, ey - 24 * s);
+      ctx.lineTo(ex + 28 * s, ey - 26 * s);
+      ctx.lineTo(ex + 46 * s, ey + 2 * s);
+      ctx.lineTo(ex + 34 * s, ey + 20 * s);
+      ctx.lineTo(ex - 34 * s, ey + 20 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 前方衝角巨顎
+      ctx.fillStyle = "#6b21a8";
+      ctx.beginPath();
+      ctx.moveTo(ex - 42 * s, ey + 4 * s);
+      ctx.lineTo(ex - 58 * s, ey + 14 * s);
+      ctx.lineTo(ex - 38 * s, ey + 17 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 暴露的綠金電漿核心反應爐
+      ctx.shadowColor = "#39ff14"; ctx.shadowBlur = 16 * s;
+      ctx.fillStyle = "#39ff14";
+      ctx.beginPath(); ctx.arc(ex - 8 * s, ey - 2 * s, 12 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(ex - 8 * s, ey - 2 * s, 5.5 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // 上方分段式 Boss 裝甲血條
+      var bw = 96 * s, bh = 8.5 * s, bx = ex - bw / 2, by = ey - 60 * s;
+      ctx.fillStyle = "#120618"; ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = "#ff2e55"; ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2 * s; ctx.strokeRect(bx, by, bw, bh);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.3 * s; ctx.strokeRect(bx, by, bw, bh);
+      for (var bi = 1; bi < e.maxHp; bi++) {
+        var sx = bx + (bw / e.maxHp) * bi;
+        ctx.beginPath(); ctx.moveTo(sx, by); ctx.lineTo(sx, by + bh); ctx.stroke();
+      }
     } else if (e.type === "elite") {
-      // 重裝護盾機兵
-      ctx.fillStyle = "#2b2009";
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 2.5 * s;
-      ctx.fillRect(ex - 18 * s, ey - 26 * s, 36 * s, 44 * s);
-      ctx.strokeRect(ex - 18 * s, ey - 26 * s, 36 * s, 44 * s);
-      ctx.fillStyle = "#ff4d4d";
-      ctx.fillRect(ex - 13 * s, ey - 16 * s, 12 * s, 6 * s);
+      // === 星盟菁英光刃戰士 (Sangheili Zealot + Energy Shield + Energy Sword) ===
+      var elMain = flash ? "#ffffff" : "#4c1d95";
+      var elLight = flash ? "#ffffff" : "#a855f7";
+      var stride = Math.sin(e.bob * 1.5) * 9 * s;
+      // 逆關節雙腿
+      drawArticulatedLimb(ctx, ex + 2 * s, ey + 6 * s, ex + 10 * s + stride * 0.5, ey + 20 * s, ex + stride, groundY, 5.5 * s, 4.5 * s, "#1e1b4b", elMain, elLight);
+      drawArticulatedLimb(ctx, ex - 2 * s, ey + 6 * s, ex - 6 * s - stride * 0.5, ey + 20 * s, ex - stride, groundY, 5.5 * s, 4.5 * s, "#1e1b4b", "#311069", elMain);
+
+      // 前傾流線胸甲與高聳頭冠
+      ctx.fillStyle = elMain;
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 1.8 * s;
+      ctx.beginPath();
+      ctx.moveTo(ex - 10 * s, ey - 14 * s);
+      ctx.lineTo(ex + 12 * s, ey - 16 * s);
+      ctx.lineTo(ex + 8 * s, ey + 8 * s);
+      ctx.lineTo(ex - 8 * s, ey + 8 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 菁英掠食者頭冠
+      ctx.beginPath();
+      ctx.moveTo(ex - 15 * s, ey - 18 * s);
+      ctx.lineTo(ex - 2 * s, ey - 28 * s);
+      ctx.lineTo(ex + 16 * s, ey - 26 * s);
+      ctx.lineTo(ex + 6 * s, ey - 14 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd300";
+      ctx.fillRect(ex - 12 * s, ey - 21 * s, 5 * s, 3 * s);
+
+      // 右手揮舞雙叉電漿能量劍！
+      drawEnergySword(ctx, ex - 10 * s, ey - 2 * s, s * 0.9, Math.PI - 0.18);
+
+      // 左手展開藍色六角能量臂盾（滿血 2 HP 時啟動）
       if (e.hp >= 2) {
+        ctx.save();
         ctx.strokeStyle = "#00f0ff";
-        ctx.lineWidth = 3 * s;
-        ctx.beginPath(); ctx.arc(ex - 20 * s, ey - 4 * s, 24 * s, Math.PI * 0.65, Math.PI * 1.35); ctx.stroke();
+        ctx.fillStyle = "rgba(0, 240, 255, 0.25)";
+        ctx.shadowColor = "#00f0ff"; ctx.shadowBlur = 12 * s;
+        ctx.lineWidth = 2.6 * s;
+        ctx.beginPath();
+        ctx.arc(ex - 16 * s, ey - 6 * s, 22 * s, Math.PI * 0.62, Math.PI * 1.38);
+        ctx.stroke();
+        ctx.restore();
       }
     } else if (e.type === "drone") {
-      // 霓虹懸浮無人機
-      ctx.fillStyle = "#260c29";
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 2.5 * s;
-      ctx.beginPath(); ctx.arc(ex, ey, 18 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#ffd300";
-      ctx.beginPath(); ctx.arc(ex - 6 * s, ey, 6 * s, 0, Math.PI * 2); ctx.fill();
-      // 雙翼
-      ctx.strokeStyle = "#00f0ff";
-      ctx.beginPath(); ctx.moveTo(ex - 26 * s, ey - 14 * s); ctx.lineTo(ex + 26 * s, ey - 14 * s); ctx.stroke();
+      // === 先行者哨兵無人機 (Forerunner Sentinel) ===
+      var drMain = flash ? "#ffffff" : "#475569";
+      var drLight = flash ? "#ffffff" : "#94a3b8";
+
+      // 反重力藍光噴口
+      ctx.fillStyle = "rgba(0, 240, 255, 0.35)";
+      ctx.beginPath(); ctx.ellipse(ex, ey + 17 * s, 12 * s, 4 * s, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 上下懸浮裝甲翼艙
+      ctx.fillStyle = drMain;
+      ctx.strokeStyle = drLight;
+      ctx.lineWidth = 1.6 * s;
+      ctx.beginPath();
+      ctx.moveTo(ex - 22 * s, ey - 10 * s);
+      ctx.lineTo(ex + 8 * s, ey - 18 * s);
+      ctx.lineTo(ex + 24 * s, ey - 6 * s);
+      ctx.lineTo(ex + 16 * s, ey + 12 * s);
+      ctx.lineTo(ex - 16 * s, ey + 12 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 兩側穩定翼
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(ex - 28 * s, ey - 3 * s); ctx.lineTo(ex - 14 * s, ey - 3 * s);
+      ctx.moveTo(ex + 14 * s, ey - 3 * s); ctx.lineTo(ex + 28 * s, ey - 3 * s);
+      ctx.stroke();
+
+      // 先行者橘金雷射核心眼
+      ctx.shadowColor = "#ff9500"; ctx.shadowBlur = 14 * s;
+      ctx.fillStyle = "#ff9500";
+      ctx.beginPath(); ctx.arc(ex - 7 * s, ey - 1 * s, 7 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(ex - 8 * s, ey - 1 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
     } else {
-      // 裝甲砲台
-      ctx.fillStyle = "#2b1408";
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 2.5 * s;
-      ctx.fillRect(ex - 20 * s, ey - 12 * s, 40 * s, 28 * s);
-      ctx.strokeRect(ex - 20 * s, ey - 12 * s, 40 * s, 28 * s);
-      ctx.fillStyle = primary;
-      ctx.fillRect(ex - 32 * s, ey - 4 * s, 14 * s, 7 * s);
+      // === 星盟電漿蜘蛛砲台 (Covenant Shade Turret) ===
+      var tuMain = flash ? "#ffffff" : "#3b1764";
+      var tuLight = flash ? "#ffffff" : "#a855f7";
+
+      // 4 足弧形抓地機械腳
+      [-18, -7, 8, 19].forEach(function (ox, idx) {
+        var walk = Math.sin(e.bob * 2 + idx) * 4 * s;
+        drawArticulatedLimb(ctx, ex + ox * 0.6 * s, ey + 6 * s, ex + ox * 1.1 * s, ey + 15 * s, ex + ox * 1.25 * s + walk, groundY, 4.5 * s, 3.5 * s, "#1e0936", tuMain, tuLight);
+      });
+
+      // 流線紫銀弧形砲塔護罩
+      ctx.fillStyle = tuMain;
+      ctx.strokeStyle = tuLight;
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 19 * s, Math.PI * 0.95, Math.PI * 2.15);
+      ctx.lineTo(ex + 16 * s, ey + 10 * s);
+      ctx.lineTo(ex - 16 * s, ey + 10 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 雙連裝發光電漿砲管
+      ctx.fillStyle = "#e879f9";
+      ctx.fillRect(ex - 32 * s, ey - 5 * s, 17 * s, 3.5 * s);
+      ctx.fillRect(ex - 30 * s, ey + 1 * s, 15 * s, 3.5 * s);
+      ctx.shadowColor = "#f472b6"; ctx.shadowBlur = 10 * s;
+      ctx.fillStyle = "#00f0ff";
+      ctx.beginPath(); ctx.arc(ex - 32 * s, ey - 3.2 * s, 3.5 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
     }
 
-    // EMP 凍結電流效果
+    // EMP 凍結電流圈
     if (run.empFreezeTimer > 0) {
       ctx.strokeStyle = "#00f0ff";
       ctx.lineWidth = 2 * s;
       ctx.setLineDash([4 * s, 4 * s]);
-      ctx.beginPath(); ctx.arc(ex, ey, (isBoss ? 50 : 28) * s, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex, ey, (isBoss ? 52 : 28) * s, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // 雷射瞄準鎖定框（隨輸入字數收緊！）
-    var lockR = ((isBoss ? 52 : 30) - run.hero.charge * 10) * s;
+    // UNSC 戰術鎖定準星（隨打字進度收緊變綠）
+    var lockR = ((isBoss ? 54 : 30) - run.hero.charge * 10) * s;
     ctx.strokeStyle = run.hero.charge >= 0.95 ? "#39ff14" : "#00f0ff";
     ctx.lineWidth = 2 * s;
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.78;
     var cs = 8 * s;
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
       var cx = ex + c[0] * lockR, cy = ey + c[1] * lockR;
@@ -1386,9 +2068,9 @@
       ctx.stroke();
     });
 
-    // 逼近危險進度條（貼地）
+    // 貼地危險距離進度條
     var danger = Math.max(0, Math.min(1, (0.94 - e.x) / (0.94 - 0.18)));
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = 0.82;
     ctx.fillStyle = danger > 0.72 ? "#ff4d4d" : "#00f0ff";
     ctx.fillRect(ex - 20 * s, groundY + 4 * s, 40 * s * (1 - danger), 3 * s);
     ctx.restore();
@@ -1397,6 +2079,18 @@
   // ------------------------------------------------------------ 事件綁定
   function bindArcade() {
     var C = core();
+
+    $("arcClassGrid").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-arcclass]");
+      if (!btn) return;
+      var cid = btn.dataset.arcclass;
+      if (SPARTAN_CLASSES[cid]) {
+        arcPrefs.heroClass = cid;
+        saveArcPrefs();
+        renderArcSetup();
+      }
+    });
+
     $("arcModeStage").addEventListener("click", function () { arcPrefs.mode = "stage"; saveArcPrefs(); renderArcSetup(); });
     $("arcModeEndless").addEventListener("click", function () { arcPrefs.mode = "endless"; saveArcPrefs(); renderArcSetup(); });
     $("arcStageSize").addEventListener("change", function (e) { arcPrefs.stageSize = parseInt(e.target.value, 10) || 10; saveArcPrefs(); });
@@ -1455,13 +2149,14 @@
     $("arcForm").addEventListener("submit", function (e) { e.preventDefault(); fireShot(); });
     $("arcInput").addEventListener("input", function () { AU.playKey(); renderArcTiles(); });
     $("btnArcHint").addEventListener("click", useArcHint);
+    $("btnArcDodge").addEventListener("click", useArcDodge);
     $("btnArcSpeak").addEventListener("click", function () { if (run && run.cur) AU.speak(run.cur.item.word); focusArcInput(); });
     $("btnArcEmp").addEventListener("click", triggerEmp);
     $("btnArcPause").addEventListener("click", function () { togglePause(); });
     $("btnArcResume").addEventListener("click", function () { togglePause(); });
     $("btnArcQuit").addEventListener("click", function () {
       if (!run) return;
-      if (run.hits === 0 && run.misses === 0) {
+      if (run.hits === 0 && run.misses === 0 && run.dodgesUsed === 0) {
         stopLoop(); run = null; showArcScreen("setup"); renderArcSetup();
       } else {
         finishArcade(false);
@@ -1484,7 +2179,8 @@
 
       if (e.altKey && !e.ctrlKey) {
         var k = e.key.toLowerCase();
-        if (k === "h") { e.preventDefault(); useArcHint(); }
+        if (k === "h" || k === "d") { e.preventDefault(); useArcHint(); }
+        else if (k === "n") { e.preventDefault(); useArcDodge(); }
         else if (k === "s") { e.preventDefault(); if (run.cur) AU.speak(run.cur.item.word); }
         else if (k === "q") { e.preventDefault(); triggerEmp(); }
         return;
@@ -1532,7 +2228,6 @@
     onTabHide: function () {
       if (run && !run.finished && run.phase === "running") togglePause(true);
     },
-    // 測試用輔助接口
     _getRun: function () { return run; },
     _forceCollide: function () { if (run && run.enemy) { run.enemy.x = 0.17; handleCollision(); } }
   };
