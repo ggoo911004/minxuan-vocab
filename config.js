@@ -1,8 +1,18 @@
 /* 旻軒的英文單字練習室 - 全域設定 */
 window.APP_CONFIG = {
   APP_TITLE: "旻軒的英文單字練習室",
-  VERSION: "1.1.1",
+  VERSION: "1.1.2",
   CHANGELOG: [
+    {
+      version: "1.1.2",
+      date: "2026-12-20",
+      items: [
+        "新增「🎖️ UNSC 斯巴達 10 階軍階晉升系統」（Lv.1 新兵 → Lv.10 士官長）：隨背單字逐步解鎖滑鏟閃避、雙管砲、EMP 大招、重裝泰坦機體、ODST 空投、斯巴達雷射與暗影能量劍，新手介面極簡不雜亂、升級超有感！首次學會新單字與消掉錯題享雙倍 XP，排行榜同步顯示軍階徽章，管理員面板可自由調整等級或一鍵全解鎖",
+        "射擊戰鬥改為直覺「數字單鍵 1～4 技能熱鍵」（1＝雷達/全字破譯、2＝滑鏟閃避、3 或 Tab＝EMP 脈衝、4＝朗讀，同時保留 Alt 組合鍵），EMP 按鈕整合至下方技能列並清楚標示快捷鍵",
+        "修復射擊主面板字彙分級卡片未顯示的問題，並完整整合「主題／詞性／已存清單」篩選與「🔍 快速預覽／挑字（含發音惡補）」彈窗，免切分頁即可挑字開戰",
+        "新增三大遊戲性與學習機制：⚡ 聖甲蟲 BOSS 核心蓄力斷招暴擊、📦 ODST 軌道空投「三選一戰術強化」、🏅 Halo 連殺勳章播報，以及結算「🔥 本局錯字一鍵雪恥重戰」"
+      ]
+    },
     {
       version: "1.1.1",
       date: "2026-12-20",
@@ -81,6 +91,19 @@ window.APP_CONFIG = {
     hintPenaltyRate: 0.3
   },
   DAILY_COUNT: 15,
+  // UNSC 斯巴達 10 階軍階解鎖表
+  RANKS: [
+    { level: 1, xp: 0, title: "訓練新兵", en: "Recruit", icon: "🔰", unlock: "🟢 斯巴達突擊型、戰術步槍、[1] 雷達／全字破譯" },
+    { level: 2, xp: 100, title: "二等兵", en: "Private", icon: "🥉", unlock: "[2] 🌀 極限滑鏟閃避（貼臉無敵保命）" },
+    { level: 3, xp: 280, title: "下士", en: "Corporal", icon: "🥈", unlock: "3 連擊「LV.2 雙管針刺砲」＋ 🏅 Halo 連殺勳章播報" },
+    { level: 4, xp: 520, title: "中士", en: "Sergeant", icon: "⚡", unlock: "[3 / Tab] ⚡ EMP 脈衝大招（凍結敵人 6 秒＋送 2 提示）" },
+    { level: 5, xp: 880, title: "上士", en: "Staff Sgt.", icon: "🛡️", unlock: "🛡️ 重裝泰坦型機體（4 血＋自動回充六角蜂巢護盾）" },
+    { level: 6, xp: 1350, title: "槍砲士官", en: "Gunnery Sgt.", icon: "📦", unlock: "📦 ODST 軌道空投補給（中場／擊敗 BOSS 三選一強化）" },
+    { level: 7, xp: 1950, title: "少尉", en: "Lieutenant", icon: "🔥", unlock: "6 連擊「LV.3 M6 斯巴達雷射巨砲」＋ BOSS 核心斷招暴擊" },
+    { level: 8, xp: 2700, title: "上尉", en: "Captain", icon: "🗡️", unlock: "🗡️ 暗影特戰型機體（雙叉電漿能量劍＋分數加成 +20%）" },
+    { level: 9, xp: 3650, title: "少校", en: "Major", icon: "💎", unlock: "斯巴達強化體質（所有機體開局與上限血量 +1）" },
+    { level: 10, xp: 4800, title: "士官長", en: "Master Chief", icon: "👑", unlock: "傳奇金色士官長軍階徽章＋全站排行榜專屬榮耀標記" }
+  ],
   // 跨裝置雲端排行榜設定：
   // 預設 provider 為 "local"（僅存於本機瀏覽器）。
   // 想讓所有手機與電腦共用排行榜，請建立免費 Firebase Realtime Database 後：

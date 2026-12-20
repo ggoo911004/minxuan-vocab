@@ -304,6 +304,104 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 @keyframes flashGood { 0% { box-shadow: 0 0 0 0 rgba(57,255,20,0.7); } 100% { box-shadow: 0 0 0 30px rgba(57,255,20,0); } }
 @keyframes toastIn { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
+/* ----- Spartan Rank Bar & Modals ----- */
+.rank-bar {
+  width: 100%; display: flex; flex-direction: column; gap: 6px;
+  background: linear-gradient(90deg, #0b112e, #12183f);
+  border: 2px solid var(--panel-border); border-radius: 9px;
+  padding: 9px 14px; margin-bottom: 14px; cursor: pointer; color: var(--text); text-align: left;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.rank-bar:hover { border-color: var(--cyan); box-shadow: 0 0 14px rgba(0, 240, 255, 0.25); }
+.rank-bar-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rank-bar-left, .rank-bar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rank-pill {
+  font-weight: 700; font-size: 0.9rem; padding: 2px 10px; border-radius: 999px;
+  background: rgba(0, 240, 255, 0.16); border: 1.5px solid var(--cyan); color: #fff;
+}
+.rank-pill.is-chief {
+  background: rgba(255, 211, 0, 0.22); border-color: var(--yellow); color: var(--yellow);
+  box-shadow: 0 0 12px rgba(255, 211, 0, 0.4);
+}
+.rank-next { font-size: 0.82rem; color: var(--text-dim); }
+.rank-xp { font-family: var(--font-pixel); font-size: 0.68rem; color: var(--yellow); }
+.rank-link { font-size: 0.78rem; color: var(--cyan); font-weight: 700; }
+.rank-track { height: 7px; width: 100%; background: #050714; border-radius: 999px; overflow: hidden; border: 1px solid var(--panel-border); }
+.rank-track-fill {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, var(--cyan), var(--green));
+  transition: width 0.35s ease;
+}
+
+.rank-modal-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; margin-top: 10px; padding-right: 4px; }
+.rank-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 9px 12px; border-radius: 8px; border: 2px solid var(--panel-border); background: #090c22;
+}
+.rank-row.is-unlocked { border-color: rgba(57, 255, 20, 0.55); background: rgba(57, 255, 20, 0.06); }
+.rank-row.is-current { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.3); }
+.rank-row.is-locked { opacity: 0.62; border-style: dashed; }
+.rank-row-title { font-weight: 700; color: #fff; }
+.rank-row-unlock { font-size: 0.84rem; color: var(--cyan); }
+.rank-row-req { font-size: 0.76rem; color: var(--text-dim); font-family: var(--font-pixel); }
+
+.preview-table-wrap { max-height: 52vh; overflow-y: auto; }
+.lb-rank-tag {
+  display: inline-block; font-size: 0.72rem; padding: 1px 6px; margin-right: 5px;
+  border-radius: 4px; background: #192256; border: 1px solid var(--panel-border); color: var(--cyan);
+}
+.lb-rank-tag.is-chief { border-color: var(--yellow); color: var(--yellow); background: rgba(255, 211, 0, 0.14); }
+
+.class-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; }
+.class-card.is-locked { opacity: 0.6; border-style: dashed; }
+.class-card.is-locked:hover { transform: none; border-color: var(--panel-border); }
+.class-lock {
+  font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  background: rgba(255, 211, 0, 0.16); border: 1px solid var(--yellow); color: var(--yellow);
+}
+
+.arc-medal-toast {
+  position: absolute; top: 8px; right: 10px; z-index: 4; pointer-events: none;
+  padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 0.82rem;
+  background: linear-gradient(135deg, rgba(255, 211, 0, 0.25), rgba(255, 46, 151, 0.3));
+  border: 2px solid var(--yellow); color: #fff;
+  text-shadow: 0 0 10px var(--yellow); box-shadow: 0 0 16px rgba(255, 211, 0, 0.5);
+  animation: pop 0.3s ease;
+}
+
+.arc-drop-mask {
+  position: absolute; inset: 0; z-index: 6;
+  background: rgba(4, 8, 24, 0.92); padding: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+}
+.arc-drop-title {
+  font-weight: 700; font-size: 0.92rem; color: var(--yellow); text-shadow: 0 0 10px rgba(255, 211, 0, 0.5);
+  text-align: center;
+}
+.arc-drop-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(720px, 100%);
+}
+.arc-drop-card {
+  background: #0c1438; border: 2px solid var(--cyan); border-radius: 8px; padding: 9px 10px;
+  cursor: pointer; color: #fff; text-align: left; display: flex; flex-direction: column; gap: 4px;
+  transition: transform 0.14s, box-shadow 0.14s;
+}
+.arc-drop-card:hover { transform: translateY(-2px); border-color: var(--yellow); box-shadow: 0 0 14px rgba(255, 211, 0, 0.45); }
+.arc-drop-card strong { font-size: 0.9rem; color: var(--cyan); }
+.arc-drop-card span { font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; }
+
+.result-medals {
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px;
+}
+.medal-chip {
+  padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+  background: rgba(255, 211, 0, 0.15); border: 1.5px solid var(--yellow); color: var(--yellow);
+}
+.btn-revenge {
+  background: linear-gradient(135deg, #c81d4e, #ff5c39);
+  box-shadow: 0 4px 0 #6e0e29; color: #fff;
+}
+
 /* ----- arcade shooter mode ----- */
 .arc-hero-banner {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.14), rgba(255, 46, 151, 0.14));
@@ -435,7 +533,8 @@ kbd { font-family: var(--font-ui); font-size: 0.7rem; padding: 0 5px; border: 1p
 /* ----- responsive ----- */
 @media (max-width: 640px) {
   .stats-strip, .result-grid { grid-template-columns: repeat(2, 1fr); }
-  .diff-grid, .class-grid { grid-template-columns: 1fr; }
+  .diff-grid, .class-grid, .arc-drop-grid { grid-template-columns: 1fr; }
+  .arc-drop-mask { overflow-y: auto; justify-content: flex-start; }
   .brand-mark { display: none; }
   .btn-big { width: 100%; }
   #arcadeCanvas { height: 145px; }

@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室 v1.1.1</title>
+  <title>旻軒的英文單字練習室 v1.1.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.1.1" />
+  <link rel="stylesheet" href="styles.css?v=1.1.2" />
 </head>
 <body>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
@@ -23,7 +23,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.1</button>
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.2</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
@@ -43,31 +43,54 @@
       <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="statAccuracy">—</strong></div>
     </section>
 
+    <!-- 斯巴達軍階與解鎖進度條 -->
+    <button type="button" class="rank-bar" id="btnRankBar" title="點擊查看 10 階斯巴達軍階與解鎖獎勵表">
+      <div class="rank-bar-top">
+        <div class="rank-bar-left">
+          <span class="rank-pill" id="rankBadge">🔰 Lv.1 訓練新兵</span>
+          <span class="rank-next" id="rankNextHint">下一階解鎖：[2] 🌀 極限滑鏟閃避</span>
+        </div>
+        <div class="rank-bar-right">
+          <span class="rank-xp" id="rankXpText">0 / 100 XP</span>
+          <span class="rank-link">解鎖藍圖 ▸</span>
+        </div>
+      </div>
+      <div class="rank-track"><div class="rank-track-fill" id="rankBarFill"></div></div>
+    </button>
+
     <!-- ================= 街機射擊（預設主模式） ================= -->
     <main id="viewArcade" class="view">
       <!-- 射擊設定畫面 -->
       <section id="arcScreenSetup" class="panel">
         <div class="arc-hero-banner">
           <div class="arc-hero-title">⚡ HALO // CYBER SPARTAN 賽博斯巴達射擊</div>
-          <p class="arc-hero-sub">在星環夜空下奔跑蓄力 → <strong>Enter</strong> 開火轟擊哨兵、菁英光刃兵與聖甲蟲 BOSS！不會拼也不必等死：按兩下 <strong>Alt+H</strong> 啟動<strong>「🔍 全字破譯」</strong>拚手速保命，或按 <strong>Alt+N</strong> 噴射<strong>「🌀 極限滑鏟閃避」</strong>！</p>
+          <p class="arc-hero-sub">星環夜空奔跑蓄力 → <strong>Enter</strong> 開火！戰鬥單鍵技能：<strong>1</strong> 雷達/全字破譯、<strong>2</strong> 滑鏟閃避、<strong>3 / Tab</strong> EMP 脈衝、<strong>4</strong> 朗讀。答對累積 XP 晉升軍階，逐步解鎖強力機體與武裝！</p>
         </div>
 
         <h2 class="panel-title">1. 選擇斯巴達機體</h2>
         <div class="class-grid" id="arcClassGrid">
           <button type="button" class="class-card is-active" id="arcClassSpartan" data-arcclass="spartan">
-            <span class="class-tag tag-spartan">UNSC 平衡型</span>
+            <div class="class-card-head">
+              <span class="class-tag tag-spartan">UNSC 平衡型</span>
+            </div>
             <span class="class-name">🟢 斯巴達突擊型</span>
             <span class="class-stats">❤️×3 ・ 🌀閃避×2 ・ ⚡5命中EMP</span>
-            <span class="class-desc">經典軍綠裝甲＋琥珀金面罩，攻守兼備，6 連擊扛起斯巴達雷射巨砲！</span>
+            <span class="class-desc">經典軍綠裝甲＋琥珀金面罩，攻守兼備，Lv.7 解鎖斯巴達雷射巨砲！</span>
           </button>
           <button type="button" class="class-card" id="arcClassTitan" data-arcclass="titan">
-            <span class="class-tag tag-titan">HEAVY 重裝型</span>
+            <div class="class-card-head">
+              <span class="class-tag tag-titan">HEAVY 重裝型</span>
+              <span class="class-lock hidden" id="arcLockTitan">🔒 Lv.5 解鎖</span>
+            </div>
             <span class="class-name">🛡️ 重裝泰坦型</span>
             <span class="class-stats">❤️×4 ・ 🛡️回充護盾 ・ 🌀閃避×1</span>
             <span class="class-desc">開局自帶六角蜂巢護盾，破盾後無傷連中 4 題自動回充護盾！適合挑戰難字。</span>
           </button>
           <button type="button" class="class-card" id="arcClassPhantom" data-arcclass="phantom">
-            <span class="class-tag tag-phantom">SPEC-OPS 高手型</span>
+            <div class="class-card-head">
+              <span class="class-tag tag-phantom">SPEC-OPS 高手型</span>
+              <span class="class-lock hidden" id="arcLockPhantom">🔒 Lv.8 解鎖</span>
+            </div>
             <span class="class-name">🗡️ 暗影特戰型</span>
             <span class="class-stats">❤️×2 ・ 🌀快充閃×3 ・ 🔥分數+20%</span>
             <span class="class-desc">配備雙叉電漿能量劍，滑鏟揮出光刃殘影，每 2 擊破快充閃避、4 命中滿 EMP！</span>
@@ -117,14 +140,38 @@
 
         <h2 class="panel-title">4. 選擇彈藥字庫（共用全站 4,500 字）</h2>
         <div id="arcLevelGroups" class="level-groups"></div>
-        <div class="field-row">
-          <label for="arcSourceSelect">出題來源</label>
-          <select id="arcSourceSelect" class="input">
-            <option value="filter">依上方已勾選分級</option>
-            <option value="picked">只打「字彙庫」已勾選單字</option>
-            <option value="wrong">只打「錯題本」復仇戰</option>
-          </select>
-        </div>
+
+        <details class="adv" id="arcAdvDetails">
+          <summary>進階篩選：已存清單、主題、詞性、出題來源</summary>
+          <div class="adv-body">
+            <div class="adv-block">
+              <label class="adv-label" for="arcSourceSelect">出題來源</label>
+              <div class="btn-row">
+                <select id="arcSourceSelect" class="input">
+                  <option value="filter">依上方分級／主題／詞性</option>
+                  <option value="picked">只打「已勾選單字」清單</option>
+                  <option value="wrong">只打「錯題本」復仇戰</option>
+                </select>
+                <button type="button" class="btn btn-danger btn-sm hidden" id="btnArcResetWrong">🧹 重置錯題本</button>
+              </div>
+            </div>
+            <div class="adv-block">
+              <label class="adv-label" for="arcSavedListSelect">快速套用已存自訂清單</label>
+              <div class="btn-row">
+                <select id="arcSavedListSelect" class="input"><option value="">（選擇已存清單）</option></select>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnArcApplyList">套用並切為勾選來源</button>
+              </div>
+            </div>
+            <div class="adv-block">
+              <div class="adv-label">主題（不選＝全部）</div>
+              <div class="chip-row" id="arcTopicChips"></div>
+            </div>
+            <div class="adv-block">
+              <div class="adv-label">詞性（不選＝全部）</div>
+              <div class="chip-row" id="arcPosChips"></div>
+            </div>
+          </div>
+        </details>
 
         <div class="audio-opts">
           <label class="check"><input type="checkbox" id="arcRequireCorrection" checked /> 撞擊扣血時須重打反擊訂正</label>
@@ -133,7 +180,10 @@
         </div>
 
         <div class="setup-footer">
-          <div class="match-box">符合彈藥庫：<strong id="arcMatchCount">0</strong> 字</div>
+          <div class="match-box">
+            符合彈藥庫：<strong id="arcMatchCount">0</strong> 字
+            <button type="button" class="btn btn-secondary btn-sm" id="btnArcPreview">🔍 預覽／挑字</button>
+          </div>
           <button type="button" class="btn btn-primary btn-big" id="btnArcStart">🔫 開始出擊</button>
         </div>
         <p class="setup-hint" id="arcStartHint"></p>
@@ -158,12 +208,8 @@
             <span id="arcHudSector">SECTOR 1</span>
             <strong id="arcHudWave">1 / 10</strong>
           </div>
-          <button type="button" class="btn btn-emp btn-sm" id="btnArcEmp" disabled title="每命中 5 題集滿可發動：凍結敵人 6 秒並揭開 2 字母（Alt+Q）">
-            <span class="emp-bar-fill" id="arcEmpFill"></span>
-            <span class="emp-bar-label" id="arcEmpText">⚡ EMP 0%</span>
-          </button>
           <div class="arc-hud-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnArcPause" title="暫停 / 繼續">⏸</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnArcPause" title="暫停 / 繼續 (Esc)">⏸</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btnArcQuit">撤退</button>
           </div>
         </div>
@@ -171,7 +217,12 @@
         <div class="arc-stage-wrap" id="arcStageWrap">
           <canvas id="arcadeCanvas" width="840" height="230" aria-label="賽博霓虹射擊戰場"></canvas>
           <div class="arc-buff-bar" id="arcBuffBar"></div>
+          <div class="arc-medal-toast hidden" id="arcMedalToast"></div>
           <div class="arc-banner hidden" id="arcBanner">⚠️ WARNING: BOSS APPROACHING!</div>
+          <div class="arc-drop-mask hidden" id="arcDropMask">
+            <div class="arc-drop-title">📦 UNSC 軌道空投補給 // 選擇 1 項戰術強化（按 1～3 或點擊）</div>
+            <div class="arc-drop-grid" id="arcDropCards"></div>
+          </div>
           <div class="arc-pause-mask hidden" id="arcPauseMask">
             <div>⏸ 戰鬥暫停</div>
             <button type="button" class="btn btn-primary" id="btnArcResume">▶ 繼續戰鬥</button>
@@ -199,9 +250,13 @@
             <input type="text" id="arcInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字蓄力，按 Enter 開火！" />
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btnArcFire">🔫 開火 <kbd>Enter</kbd></button>
-              <button type="button" class="btn btn-secondary" id="btnArcHint" title="按第 1 下揭開 1 字母（不斷連擊）；再按第 2 下啟動全字破譯投影（斷連擊保命）">💡 雷達 <kbd>Alt+H</kbd></button>
-              <button type="button" class="btn btn-dodge" id="btnArcDodge" title="噴射滑鏟閃過敵人不扣血（斷連擊，擊破敵人可回充）">🌀 閃避 ×2 <kbd>Alt+N</kbd></button>
-              <button type="button" class="btn btn-secondary" id="btnArcSpeak">🔊 朗讀 <kbd>Alt+S</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnArcHint" title="按第 1 下揭開 1 字母（不斷連擊）；再按第 2 下啟動全字破譯投影（斷連擊保命）">💡 雷達 <kbd>1</kbd></button>
+              <button type="button" class="btn btn-dodge" id="btnArcDodge" title="噴射滑鏟閃過敵人不扣血（快捷鍵 2 或 Alt+N）">🌀 閃避 ×2 <kbd>2</kbd></button>
+              <button type="button" class="btn btn-emp" id="btnArcEmp" disabled title="集滿可發動：凍結敵人 6 秒並揭開 2 字母（快捷鍵 3、Tab 或 Alt+Q）">
+                <span class="emp-bar-fill" id="arcEmpFill"></span>
+                <span class="emp-bar-label" id="arcEmpText">⚡ EMP 0% <kbd>3</kbd></span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="btnArcSpeak" title="朗讀單字（快捷鍵 4 或 Alt+S）">🔊 朗讀 <kbd>4</kbd></button>
             </div>
           </form>
           <div class="feedback hidden" id="arcFeedback" aria-live="polite">
@@ -221,6 +276,7 @@
           <div class="stat"><span class="stat-label">命中率</span><strong class="stat-value" id="arcResultAcc">0%</strong></div>
           <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value" id="arcResultCombo">0</strong></div>
         </div>
+        <div class="result-medals hidden" id="arcResultMedals"></div>
         <div class="result-wrong" id="arcResultWrongList"></div>
         <div class="submit-score" id="arcSubmitScoreBox">
           <label for="arcResultName">玩家名稱</label>
@@ -230,6 +286,7 @@
         <p class="note hidden" id="arcSubmitScoreNote"></p>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" id="btnArcPlayAgain">🔫 再戰一局</button>
+          <button type="button" class="btn btn-revenge hidden" id="btnArcRetryWrong">🔥 本局錯字雪恥重戰</button>
           <button type="button" class="btn btn-secondary" id="btnArcBackSetup">回戰備室</button>
         </div>
       </section>
@@ -405,6 +462,7 @@
         <p class="note hidden" id="submitScoreNote"></p>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" id="btnPlayAgain">再玩一次</button>
+          <button type="button" class="btn btn-revenge hidden" id="btnRetryWrong">🔥 本局錯字雪恥重練</button>
           <button type="button" class="btn btn-secondary" id="btnBackSetup">回設定</button>
         </div>
       </section>
@@ -518,7 +576,46 @@
       </section>
     </main>
 
-    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.1 ・ 直接打字聚焦 ・ Enter 開火 ・ Alt+H 雷達/全字破譯 ・ Alt+N 滑鏟閃避 ・ Alt+Q 發動 EMP ・ Alt+S 朗讀</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.2 ・ 直接打字聚焦 ・ Enter 開火 ・ 1 雷達/破譯 ・ 2 滑鏟閃避 ・ 3/Tab 發動 EMP ・ 4 朗讀</footer>
+  </div>
+
+  <!-- 斯巴達 10 階軍階與解鎖藍圖 -->
+  <div class="modal-backdrop hidden" id="rankModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>🎖️ UNSC 斯巴達軍階與解鎖藍圖</h2>
+        <button type="button" class="btn btn-icon" id="btnCloseRank" aria-label="關閉">✕</button>
+      </div>
+      <p class="note">💡 射擊與經典練習答對皆可獲得 XP！「首次答對新單字」與「消掉錯題本單字」可獲近雙倍 XP 加成。</p>
+      <div class="rank-modal-list" id="rankModalList"></div>
+    </div>
+  </div>
+
+  <!-- 快速預覽／挑字惡補視窗 -->
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>🔍 戰前彈藥庫預覽／快速挑字</h2>
+        <button type="button" class="btn btn-icon" id="btnClosePreview" aria-label="關閉">✕</button>
+      </div>
+      <div class="filters">
+        <input type="search" id="previewSearch" class="input" placeholder="在目前範圍內搜尋英文或中文…" />
+        <button type="button" class="btn btn-secondary btn-sm" id="btnPreviewSelectPage">勾選本頁</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnPreviewClear">清除全部勾選</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnPreviewFightPicked">🔫 只用已勾選單字出擊 (<span id="previewPickedCount">0</span>)</button>
+      </div>
+      <div class="table-wrap preview-table-wrap">
+        <table class="vocab-table">
+          <thead><tr><th>選</th><th>單字</th><th>詞性</th><th>中文</th><th>分級</th><th>發音</th></tr></thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" class="btn btn-secondary btn-sm" id="previewPrev">上一頁</button>
+        <span id="previewPageInfo">1 / 1</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="previewNext">下一頁</button>
+      </div>
+    </div>
   </div>
 
   <!-- 版本與更新日誌 -->
@@ -589,6 +686,18 @@
           <p class="note" id="cloudTestMsg"></p>
         </div>
         <div class="adm-block">
+          <h3>🎖️ 斯巴達軍階與解鎖管理</h3>
+          <div class="btn-row">
+            <select id="adminLevelSelect" class="input input-sm"></select>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAdminSetLevel">套用等級</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnAdminMaxLevel">⚡ 一鍵滿級 Lv.10</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnAdminResetLevel">🔄 重置回 Lv.1</button>
+          </div>
+          <label class="check"><input type="checkbox" id="adminUnlockAll" /> 🔓 管理員全解鎖覆寫（不改等級直接開放全部機體與技能）</label>
+        </div>
+        <div class="adm-block">
           <h3>排行榜資料</h3>
           <div class="btn-row">
             <button type="button" class="btn btn-secondary btn-sm" id="btnExportBoard">匯出 JSON</button>
@@ -603,7 +712,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script defer src="config.js?v=1.1.1"></script>
+  <script defer src="config.js?v=1.1.2"></script>
   <script defer src="data/levels.js"></script>
   <script defer src="data/jh1.js"></script>
   <script defer src="data/jh2.js"></script>
@@ -616,9 +725,9 @@
   <script defer src="data/toeic3.js"></script>
   <script defer src="data/semi.js"></script>
   <script defer src="data/synonyms.js"></script>
-  <script defer src="audio.js?v=1.1.1"></script>
-  <script defer src="leaderboard.js?v=1.1.1"></script>
-  <script defer src="app.js?v=1.1.1"></script>
-  <script defer src="arcade.js?v=1.1.1"></script>
+  <script defer src="audio.js?v=1.1.2"></script>
+  <script defer src="leaderboard.js?v=1.1.2"></script>
+  <script defer src="app.js?v=1.1.2"></script>
+  <script defer src="arcade.js?v=1.1.2"></script>
 </body>
 </html>

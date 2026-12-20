@@ -242,6 +242,24 @@
       tone(1397, 0.07, 0.09, "sine", 0.09);
       tone(1760, 0.15, 0.14, "triangle", 0.08, 1320);
     },
+    playLevelUp: function () {
+      // 軍階晉升號角
+      [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) {
+        tone(f, i * 0.08, 0.18, i >= 4 ? "triangle" : "square", 0.09);
+      });
+    },
+    playMedal: function () {
+      tone(1175, 0, 0.07, "triangle", 0.08);
+      tone(1568, 0.06, 0.13, "triangle", 0.09);
+    },
+    playSupplyDrop: function () {
+      tone(440, 0, 0.12, "sine", 0.09, 880);
+      tone(880, 0.11, 0.16, "square", 0.08, 1320);
+    },
+    playCoreWarn: function () {
+      tone(580, 0, 0.12, "sawtooth", 0.08, 920);
+      tone(740, 0.13, 0.14, "sawtooth", 0.08, 1120);
+    },
     playRoundClear: function (stars) {
       var melody = [523, 659, 784, 1047, 784, 1047, 1319];
       var n = 4 + (stars || 1) * 1;

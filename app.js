@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.1.1 - 遊戲主程式 */
+/* 旻軒的英文單字練習室 v1.1.2 - 遊戲主程式 */
 (function () {
   "use strict";
 
@@ -12,7 +12,7 @@
 
   var KEYS = {
     PREFS: P + "prefs", STATS: P + "stats", PICKED: P + "picked", LISTS: P + "lists",
-    CUSTOM: P + "custom", BEST: P + "best", ADMIN: P + "admin_session"
+    CUSTOM: P + "custom", BEST: P + "best", PROFILE: P + "profile", ADMIN: P + "admin_session"
   };
 
   var DIFF_NAME = { easy: "簡單", medium: "中等", hard: "困難" };
@@ -91,18 +91,156 @@
   var savedLists = load(KEYS.LISTS, []);
   var customWords = load(KEYS.CUSTOM, []);
   var best = load(KEYS.BEST, { score: 0 });
+  var profile = load(KEYS.PROFILE, null);
+  if (!profile || typeof profile.xp !== "number") {
+    var initXp = 0;
+    Object.keys(stats).forEach(function (k) { initXp += (stats[k].c || 0) * 12; });
+    profile = { xp: initXp, unlockAll: false };
+    save(KEYS.PROFILE, profile);
+  }
   var allWords = [];
   var wordById = {};
   var isAdmin = false;
   try { isAdmin = sessionStorage.getItem(KEYS.ADMIN) === "1"; } catch (e) {}
 
   var game = null;
+  var lastRoundWrongs = [];
   var vocabPage = 1;
   var vocabFiltered = [];
+  var previewPage = 1;
+  var previewPool = [];
+  var PREVIEW_PAGE_SIZE = 40;
 
   function savePrefs() { save(KEYS.PREFS, prefs); }
   function saveStats() { save(KEYS.STATS, stats); }
   function savePicked() { save(KEYS.PICKED, Array.from(picked)); }
+  function saveProfile() { save(KEYS.PROFILE, profile); }
+
+  // ------------------------------------------------------------ 斯巴達 10 階軍階與經驗值系統
+  function getRanks() { return CFG.RANKS || [{ level: 1, xp: 0, title: "訓練新兵", icon: "🔰", unlock: "基礎武裝" }]; }
+
+  function getRankInfo(xpVal) {
+    var ranks = getRanks();
+    var x = Math.max(0, Math.floor(xpVal == null ? profile.xp : xpVal));
+    var cur = ranks[0], next = null;
+    for (var i = 0; i < ranks.length; i++) {
+      if (x >= ranks[i].xp) cur = ranks[i];
+      else { next = ranks[i]; break; }
+    }
+    var pct = 100;
+    if (next) {
+      var span = Math.max(1, next.xp - cur.xp);
+      pct = Math.min(100, Math.max(0, Math.round(((x - cur.xp) / span) * 100)));
+    }
+    return { xp: x, current: cur, next: next, pct: pct, unlockAll: !!profile.unlockAll };
+  }
+
+  function getEffectiveLevel() {
+    return profile.unlockAll ? 10 : getRankInfo().current.level;
+  }
+
+  function getRankTag() {
+    var c = getRankInfo().current;
+    return c.icon + " Lv." + c.level + " " + c.title;
+  }
+
+  function renderRankBar() {
+    if (!$("rankBadge")) return;
+    var info = getRankInfo();
+    var c = info.current;
+    var badge = $("rankBadge");
+    badge.textContent = c.icon + " Lv." + c.level + " " + c.title + (profile.unlockAll ? " (全解鎖)" : "");
+    badge.classList.toggle("is-chief", c.level >= 10);
+    $("rankNextHint").textContent = info.next
+      ? ("下一階 Lv." + info.next.level + " 解鎖：" + info.next.unlock)
+      : "👑 已達斯巴達最高傳奇軍階！全裝備已解鎖";
+    $("rankXpText").textContent = info.next ? (info.xp + " / " + info.next.xp + " XP") : (info.xp + " XP (MAX)");
+    $("rankBarFill").style.width = info.pct + "%";
+  }
+
+  function addXp(amount, silent) {
+    var gain = Math.max(0, Math.round(amount || 0));
+    if (!gain) return getRankInfo();
+    var before = getRankInfo().current;
+    profile.xp = Math.max(0, profile.xp + gain);
+    saveProfile();
+    var after = getRankInfo().current;
+    renderRankBar();
+    if (!silent && after.level > before.level) {
+      AU.playLevelUp();
+      FX.confetti(130);
+      toast("🎖️ 軍階晉升！升至 Lv." + after.level + "「" + after.title + "」— 解鎖：" + after.unlock);
+      if (window.ArcadeShooter && window.ArcadeShooter.onRankChange) window.ArcadeShooter.onRankChange();
+    }
+    return getRankInfo();
+  }
+
+  function setExactLevel(targetLv) {
+    var ranks = getRanks();
+    var found = ranks[0];
+    for (var i = 0; i < ranks.length; i++) {
+      if (ranks[i].level === targetLv) { found = ranks[i]; break; }
+    }
+    profile.xp = found.xp;
+    saveProfile();
+    renderRankBar();
+    if (window.ArcadeShooter && window.ArcadeShooter.onRankChange) window.ArcadeShooter.onRankChange();
+    return found;
+  }
+
+  function openRankModal() {
+    var info = getRankInfo();
+    var effLv = getEffectiveLevel();
+    $("rankModalList").innerHTML = getRanks().map(function (r) {
+      var unlocked = effLv >= r.level;
+      var isCur = info.current.level === r.level;
+      var cls = "rank-row " + (isCur ? "is-current " : "") + (unlocked ? "is-unlocked" : "is-locked");
+      return '<div class="' + cls + '">' +
+        '<div><div class="rank-row-title">' + esc(r.icon) + " Lv." + r.level + " " + esc(r.title) + " (" + esc(r.en) + ")" +
+        (isCur ? " ◀ 目前軍階" : (unlocked ? " ✔" : " 🔒")) + "</div>" +
+        '<div class="rank-row-unlock">解鎖：' + esc(r.unlock) + "</div></div>" +
+        '<div class="rank-row-req">' + r.xp + " XP</div></div>";
+    }).join("");
+    $("rankModal").classList.remove("hidden");
+  }
+
+  // ------------------------------------------------------------ 戰前彈藥庫預覽／快速挑字視窗
+  function getFilteredPreviewList() {
+    var q = ($("previewSearch").value || "").trim().toLowerCase();
+    return previewPool.filter(function (w) {
+      if (!q) return true;
+      return w.word.toLowerCase().indexOf(q) !== -1 || w.meaning.indexOf(q) !== -1;
+    });
+  }
+
+  function renderPreviewModal() {
+    var list = getFilteredPreviewList();
+    var pages = Math.max(1, Math.ceil(list.length / PREVIEW_PAGE_SIZE));
+    if (previewPage > pages) previewPage = pages;
+    if (previewPage < 1) previewPage = 1;
+    var slice = list.slice((previewPage - 1) * PREVIEW_PAGE_SIZE, previewPage * PREVIEW_PAGE_SIZE);
+    var html = "";
+    slice.forEach(function (w) {
+      var lv = REG.getLevelById(w.level);
+      html += '<tr data-id="' + esc(w.id) + '">' +
+        '<td><input type="checkbox" class="prev-pick" ' + (picked.has(w.id) ? "checked" : "") + ' /></td>' +
+        "<td><b>" + esc(w.word) + "</b></td><td>" + esc(w.pos) + '</td><td class="zh">' + esc(w.meaning) + "</td>" +
+        "<td>" + esc(lv ? lv.badge : w.level) + '</td><td><button type="button" class="mini-btn prev-speak" title="聽發音">🔊</button></td></tr>';
+    });
+    $("previewBody").innerHTML = html || '<tr><td colspan="6" class="note">沒有符合的單字</td></tr>';
+    $("previewPageInfo").textContent = previewPage + " / " + pages + "（共 " + list.length + " 字）";
+    $("previewPrev").disabled = previewPage <= 1;
+    $("previewNext").disabled = previewPage >= pages;
+    $("previewPickedCount").textContent = String(picked.size);
+  }
+
+  function openPreviewModal(customBasePool) {
+    previewPool = Array.isArray(customBasePool) ? customBasePool : window.AppCore.getPool();
+    previewPage = 1;
+    $("previewSearch").value = "";
+    renderPreviewModal();
+    $("previewModal").classList.remove("hidden");
+  }
 
   function rebuildWords() {
     allWords = REG.getAllBuiltInWords().concat(customWords);
@@ -370,12 +508,15 @@
   }
 
   // ------------------------------------------------------------ 遊戲流程
-  function startGame() {
-    var pool = getPool();
+  function startGame(revengePool) {
+    var isRevenge = Array.isArray(revengePool) && revengePool.length > 0;
+    var pool = isRevenge ? revengePool.slice() : getPool();
     if (!pool.length) { toast("沒有符合條件的單字", true); return; }
     AU.unlock();
     var queue, dailyRng = null;
-    if (prefs.mode === "daily") {
+    if (isRevenge) {
+      queue = shuffle(pool);
+    } else if (prefs.mode === "daily") {
       var sortedPool = pool.slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
       dailyRng = seededRng(todayKey() + "|" + (prefs.dailyStage || "ALL"));
       queue = shuffle(sortedPool, dailyRng).slice(0, CFG.DAILY_COUNT || 15);
@@ -384,7 +525,10 @@
       if (prefs.mode === "challenge") queue = queue.slice(0, prefs.roundSize);
     }
     game = {
-      mode: prefs.mode, difficulty: prefs.difficulty, stage: currentStageTag(), scope: scopeLabel(),
+      mode: isRevenge ? "challenge" : prefs.mode,
+      difficulty: prefs.difficulty,
+      stage: isRevenge ? "mixed" : currentStageTag(),
+      scope: isRevenge ? "錯題雪恥戰" : scopeLabel(),
       pool: pool, queue: queue, idx: 0, dailyRng: dailyRng,
       score: 0, combo: 0, maxCombo: 0, correct: 0, answered: 0, wrongItems: [],
       startedAt: Date.now(), cur: null, finished: false, submitted: false, target: queue.length
@@ -651,10 +795,17 @@
 
   function recordStat(item, ok) {
     var s = stats[item.id] || { c: 0, w: 0, review: false };
+    var wasFirst = !(s.c > 0);
+    var wasReview = !!s.review;
     if (ok) { s.c++; s.review = false; } else { s.w++; s.review = true; }
     stats[item.id] = s;
     saveStats();
     renderStats();
+    if (ok) {
+      var base = prefs.difficulty === "hard" ? 13 : (prefs.difficulty === "easy" ? 8 : 10);
+      var bonus = (wasFirst ? 8 : 0) + (wasReview ? 10 : 0);
+      addXp(base + bonus, false);
+    }
   }
 
   function showFeedback(kind, title, bodyHtml, withNext) {
@@ -870,11 +1021,17 @@
 
     var seen = {};
     var wrongHtml = "";
+    lastRoundWrongs = [];
     game.wrongItems.forEach(function (it) {
       if (seen[it.id]) return; seen[it.id] = 1;
+      lastRoundWrongs.push(it);
       wrongHtml += '<span class="wrong-item">' + esc(it.word) + " " + esc(it.meaning) + "</span>";
     });
     $("resultWrongList").innerHTML = wrongHtml ? "<div class='note'>這回合的錯題（已收進錯題本）：</div>" + wrongHtml : "";
+    if ($("btnRetryWrong")) {
+      $("btnRetryWrong").classList.toggle("hidden", lastRoundWrongs.length === 0);
+      $("btnRetryWrong").textContent = "🔥 本局錯字雪恥重練（" + lastRoundWrongs.length + " 字）";
+    }
 
     var canSubmit = isTimedStage && completed && total >= 5;
     $("submitScoreBox").classList.toggle("hidden", !canSubmit);
@@ -900,8 +1057,10 @@
     if (!chk.ok) { toast(chk.reason, true); return; }
     prefs.playerName = chk.name; savePrefs();
     $("btnSubmitScore").disabled = true;
+    var rk = getRankInfo().current;
     LB.submitEntry({
-      playerName: chk.name, score: game.score, accuracy: game.accuracy, correctCount: game.correct,
+      playerName: chk.name, rankTag: getRankTag(), rankLevel: rk.level,
+      score: game.score, accuracy: game.accuracy, correctCount: game.correct,
       totalCount: game.answered, maxCombo: game.maxCombo, difficulty: game.difficulty,
       stage: game.stage, scopeLabel: game.scope, avgMsPerQuestion: Math.round(game.elapsed / Math.max(1, game.answered))
     }).then(function (saved) {
@@ -1083,8 +1242,11 @@
       var html = "";
       rows.slice(0, 100).forEach(function (e, i) {
         var warn = isAdmin && e.flaggedReason ? ' <span class="warn-tag" title="' + esc(e.flaggedReason) + '">⚠️</span>' : "";
+        var rkHtml = e.rankTag
+          ? '<span class="lb-rank-tag' + ((e.rankLevel || 0) >= 10 ? " is-chief" : "") + '">' + esc(e.rankTag) + "</span>"
+          : "";
         html += '<tr class="' + (i === 0 ? "rank-1" : "") + '" data-id="' + esc(e.id) + '" data-name="' + esc(e.playerName) + '">' +
-          "<td>" + (i === 0 ? "👑" : i + 1) + "</td><td>" + esc(e.playerName) + warn + "</td><td>" + esc(e.score) + "</td>" +
+          "<td>" + (i === 0 ? "👑" : i + 1) + "</td><td>" + rkHtml + esc(e.playerName) + warn + "</td><td>" + esc(e.score) + "</td>" +
           "<td>" + esc(e.accuracy) + "%</td><td>" + esc(e.maxCombo) + "</td><td>" + esc(DIFF_NAME[e.difficulty] || e.difficulty) + "</td>" +
           "<td>" + esc(e.scopeLabel) + "</td><td>" + esc(new Date(e.createdAt).toLocaleDateString()) + "</td>" +
           (isAdmin ? '<td><button type="button" class="mini-btn adm-del" title="刪除此筆">🗑</button><button type="button" class="mini-btn adm-ren" title="改名">✏️</button><button type="button" class="mini-btn adm-kick" title="踢除並封鎖">🚫</button></td>' : "") + "</tr>";
@@ -1127,7 +1289,9 @@
   function anyModalOpen() {
     return !$("adminLoginModal").classList.contains("hidden") ||
       !$("adminPanelModal").classList.contains("hidden") ||
-      !$("changelogModal").classList.contains("hidden");
+      !$("changelogModal").classList.contains("hidden") ||
+      !$("rankModal").classList.contains("hidden") ||
+      !$("previewModal").classList.contains("hidden");
   }
 
   function openAdmin() {
@@ -1186,6 +1350,12 @@
     $("cloudKey").value = c.apiKey || "";
     $("cloudTestMsg").textContent = "";
     $("newKeyInput").value = "";
+    var rkSel = $("adminLevelSelect");
+    rkSel.innerHTML = getRanks().map(function (r) {
+      return '<option value="' + r.level + '">' + esc(r.icon) + " Lv." + r.level + " " + esc(r.title) + " (" + r.xp + " XP)</option>";
+    }).join("");
+    rkSel.value = String(getRankInfo().current.level);
+    $("adminUnlockAll").checked = !!profile.unlockAll;
     renderBanLists();
     $("adminPanelModal").classList.remove("hidden");
   }
@@ -1299,8 +1469,54 @@
     // 結算
     $("btnSubmitScore").addEventListener("click", submitScore);
     $("resultName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitScore(); } });
-    $("btnPlayAgain").addEventListener("click", startGame);
+    $("btnPlayAgain").addEventListener("click", function () { startGame(); });
+    $("btnRetryWrong").addEventListener("click", function () { if (lastRoundWrongs.length) startGame(lastRoundWrongs); });
     $("btnBackSetup").addEventListener("click", function () { game = null; showScreen("setup"); renderSetup(); });
+
+    // 軍階與戰前預覽視窗
+    $("btnRankBar").addEventListener("click", openRankModal);
+    $("btnCloseRank").addEventListener("click", function () { $("rankModal").classList.add("hidden"); });
+    $("btnClosePreview").addEventListener("click", function () { $("previewModal").classList.add("hidden"); });
+    $("previewSearch").addEventListener("input", function () { previewPage = 1; renderPreviewModal(); });
+    $("previewPrev").addEventListener("click", function () { previewPage--; renderPreviewModal(); });
+    $("previewNext").addEventListener("click", function () { previewPage++; renderPreviewModal(); });
+    $("previewBody").addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-id]");
+      if (!tr) return;
+      var id = tr.dataset.id;
+      if (e.target.classList.contains("prev-pick")) {
+        if (e.target.checked) picked.add(id); else picked.delete(id);
+        savePicked();
+        $("previewPickedCount").textContent = String(picked.size);
+        $("pickedCount").textContent = String(picked.size);
+        if (window.ArcadeShooter && window.ArcadeShooter.refreshSetup) window.ArcadeShooter.refreshSetup();
+      } else if (e.target.classList.contains("prev-speak")) {
+        var w = wordById[id];
+        if (w) { AU.unlock(); AU.speak(w.word); }
+      }
+    });
+    $("btnPreviewSelectPage").addEventListener("click", function () {
+      var list = getFilteredPreviewList();
+      var slice = list.slice((previewPage - 1) * PREVIEW_PAGE_SIZE, previewPage * PREVIEW_PAGE_SIZE);
+      slice.forEach(function (w) { picked.add(w.id); });
+      savePicked();
+      renderPreviewModal();
+      if (window.ArcadeShooter && window.ArcadeShooter.refreshSetup) window.ArcadeShooter.refreshSetup();
+    });
+    $("btnPreviewClear").addEventListener("click", function () {
+      picked.clear();
+      savePicked();
+      renderPreviewModal();
+      if (window.ArcadeShooter && window.ArcadeShooter.refreshSetup) window.ArcadeShooter.refreshSetup();
+    });
+    $("btnPreviewFightPicked").addEventListener("click", function () {
+      if (!picked.size) { toast("請先勾選至少 1 個單字！", true); return; }
+      prefs.source = "picked";
+      savePrefs();
+      $("previewModal").classList.add("hidden");
+      showTab("arcade");
+      if (window.ArcadeShooter && window.ArcadeShooter.startArcade) window.ArcadeShooter.startArcade();
+    });
 
     // 字彙庫
     ["vocabSearch", "vocabLevel", "vocabTopic", "vocabPos", "vocabStatus"].forEach(function (id) {
@@ -1490,6 +1706,30 @@
       };
       rd.readAsText(f, "UTF-8");
     });
+    $("btnAdminSetLevel").addEventListener("click", function () {
+      var lv = parseInt($("adminLevelSelect").value, 10) || 1;
+      var rk = setExactLevel(lv);
+      toast("🎖️ 已將軍階調整為 Lv." + rk.level + " " + rk.title);
+    });
+    $("btnAdminMaxLevel").addEventListener("click", function () {
+      var rk = setExactLevel(10);
+      $("adminLevelSelect").value = "10";
+      toast("⚡ 已一鍵升至最高軍階 Lv.10 " + rk.title + "！");
+    });
+    $("btnAdminResetLevel").addEventListener("click", function () {
+      profile.unlockAll = false;
+      $("adminUnlockAll").checked = false;
+      var rk = setExactLevel(1);
+      $("adminLevelSelect").value = "1";
+      toast("🔄 已重置回新手軍階 Lv.1 " + rk.title);
+    });
+    $("adminUnlockAll").addEventListener("change", function (e) {
+      profile.unlockAll = !!e.target.checked;
+      saveProfile();
+      renderRankBar();
+      if (window.ArcadeShooter && window.ArcadeShooter.onRankChange) window.ArcadeShooter.onRankChange();
+      toast(profile.unlockAll ? "🔓 已開啟管理員全解鎖覆寫" : "🔒 已關閉全解鎖覆寫（依實際軍階解鎖）");
+    });
     $("btnClearBoard").addEventListener("click", function () {
       if (!confirm("確定清空整個本機排行榜？")) return;
       LB.clearAllEntries().then(function () { toast("排行榜已清空"); renderBoard(); });
@@ -1503,6 +1743,8 @@
         $("adminLoginModal").classList.add("hidden");
         $("adminPanelModal").classList.add("hidden");
         $("changelogModal").classList.add("hidden");
+        $("rankModal").classList.add("hidden");
+        $("previewModal").classList.add("hidden");
         return;
       }
       if (anyModalOpen()) return;
@@ -1562,6 +1804,7 @@
     updateAdminBadge();
     bind();
     renderStats();
+    renderRankBar();
     renderSetup();
     showScreen("setup");
     if (window.ArcadeShooter && window.ArcadeShooter.init) window.ArcadeShooter.init();
@@ -1573,14 +1816,42 @@
     savePrefs: savePrefs,
     getStats: function () { return stats; },
     getPicked: function () { return picked; },
+    getSavedLists: function () { return savedLists; },
+    applySavedList: function (idx) {
+      var l = savedLists[idx];
+      if (!l) return 0;
+      picked.clear();
+      l.ids.forEach(function (id) { if (wordById[id]) picked.add(id); });
+      savePicked();
+      prefs.source = "picked";
+      savePrefs();
+      return picked.size;
+    },
+    resetAllWrong: function () {
+      var ids = allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; }).map(function (w) { return w.id; });
+      return resetWrongByIds(ids);
+    },
     getAllWords: function () { return allWords; },
     getPool: function (sourceOverride) {
       var src = sourceOverride || prefs.source || "filter";
       if (src === "picked") return allWords.filter(function (w) { return picked.has(w.id); });
       if (src === "wrong") return allWords.filter(function (w) { return stats[w.id] && stats[w.id].review; });
       var lv = new Set(prefs.levels);
-      return allWords.filter(function (w) { return lv.has(w.level); });
+      var tp = new Set(prefs.topics || []);
+      var ps = new Set(prefs.pos || []);
+      return allWords.filter(function (w) {
+        if (!lv.has(w.level)) return false;
+        if (tp.size && !tp.has(w.topic)) return false;
+        if (ps.size && !ps.has(w.pos)) return false;
+        return true;
+      });
     },
+    openPreviewModal: openPreviewModal,
+    getRankInfo: getRankInfo,
+    getEffectiveLevel: getEffectiveLevel,
+    getRankTag: getRankTag,
+    addXp: addXp,
+    setExactLevel: setExactLevel,
     scopeLabel: scopeLabel,
     recordStat: recordStat,
     updateBestScore: function (score) {
