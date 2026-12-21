@@ -6,7 +6,45 @@
   var P = CFG.STORAGE_PREFIX;
   var KEY_ENTRIES = P + "leaderboard";
   var KEY_SETTINGS = P + "lb_settings";
+  var KEY_DEVICE = P + "device_id";
+  var KEY_MY_IDS = P + "my_entry_ids";
   var MAX_LOCAL_ENTRIES = 500;
+
+  function getDeviceId() {
+    try {
+      var id = localStorage.getItem(KEY_DEVICE);
+      if (!id) {
+        id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(KEY_DEVICE, id);
+      }
+      return id;
+    } catch (e) { return "d_local"; }
+  }
+
+  function readMyIds() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(KEY_MY_IDS) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function addMyId(id) {
+    try {
+      var arr = readMyIds();
+      if (arr.indexOf(id) === -1) {
+        arr.push(id);
+        if (arr.length > 300) arr = arr.slice(-300);
+        localStorage.setItem(KEY_MY_IDS, JSON.stringify(arr));
+      }
+    } catch (e) {}
+  }
+
+  function isMyEntry(e) {
+    if (!e || !e.id) return false;
+    var dev = getDeviceId();
+    if (e.ownerId && e.ownerId === dev) return true;
+    return readMyIds().indexOf(e.id) !== -1;
+  }
 
   // ---------------- SHA-256 (FIPS 180-4) ----------------
   var K = [
@@ -178,8 +216,11 @@
       if (op === "delete") return fetch(fbUrl("leaderboard/" + payload.id), { method: "DELETE" }).then(ensureOk);
       if (op === "clear") return fetch(fbUrl("leaderboard"), { method: "DELETE" }).then(ensureOk);
       if (op === "rename") {
+        var patchObj = { playerName: payload.name };
+        if (payload.rankTag) patchObj.rankTag = payload.rankTag;
+        if (payload.rankLevel) patchObj.rankLevel = payload.rankLevel;
         return fetch(fbUrl("leaderboard/" + payload.id), {
-          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerName: payload.name })
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patchObj)
         }).then(ensureOk);
       }
       if (op === "saveBan") {
@@ -319,8 +360,9 @@
       return prep.then(function () {
         var chk = checkName(entry.playerName);
         if (!chk.ok) return Promise.reject(new Error(chk.reason));
-        var e = Object.assign({}, entry, { id: uid(), playerName: chk.name, createdAt: Date.now() });
+        var e = Object.assign({}, entry, { id: uid(), ownerId: getDeviceId(), playerName: chk.name, createdAt: Date.now() });
         e.flaggedReason = flagReason(e);
+        addMyId(e.id);
         var all = readLocal();
         all.push(e);
         writeLocal(sortEntries(all));
@@ -359,13 +401,58 @@
       });
     },
 
-    renameEntry: function (id, newName) {
+    getDeviceId: getDeviceId,
+    isMyEntry: isMyEntry,
+
+    renameEntry: function (id, newName, extra) {
       var clean = String(newName).trim().slice(0, 16);
       var all = readLocal();
-      all.forEach(function (e) { if (e.id === id) e.playerName = clean; });
+      all.forEach(function (e) {
+        if (e.id === id) {
+          e.playerName = clean;
+          if (extra && extra.rankTag) e.rankTag = extra.rankTag;
+          if (extra && extra.rankLevel) e.rankLevel = extra.rankLevel;
+        }
+      });
       writeLocal(all);
-      if (isCloud()) return cloudWrite("rename", { id: id, name: clean, adminKeyHash: this._adminHash() }).catch(function () {});
+      if (isCloud()) {
+        return cloudWrite("rename", {
+          id: id, name: clean,
+          rankTag: extra && extra.rankTag,
+          rankLevel: extra && extra.rankLevel,
+          adminKeyHash: this._adminHash()
+        }).catch(function () {});
+      }
       return Promise.resolve();
+    },
+
+    renameMyEntry: function (id, newName, extra) {
+      var self = this;
+      var prep = isCloud() ? syncBanFromCloud() : Promise.resolve();
+      return prep.then(function () {
+        var chk = checkName(newName);
+        if (!chk.ok) return Promise.reject(new Error(chk.reason));
+        return self.renameEntry(id, chk.name, extra).then(function () {
+          return { ok: true, name: chk.name };
+        });
+      });
+    },
+
+    renameAllMyEntries: function (newName, extra) {
+      var self = this;
+      var prep = isCloud() ? syncBanFromCloud() : Promise.resolve();
+      return prep.then(function () {
+        var chk = checkName(newName);
+        if (!chk.ok) return Promise.reject(new Error(chk.reason));
+        return self.fetchEntries().then(function (all) {
+          var mine = all.filter(isMyEntry);
+          if (!mine.length) return { ok: true, count: 0, name: chk.name };
+          var ps = mine.map(function (e) { return self.renameEntry(e.id, chk.name, extra); });
+          return Promise.all(ps).then(function () {
+            return { ok: true, count: mine.length, name: chk.name };
+          });
+        });
+      });
     },
 
     clearAllEntries: function () {

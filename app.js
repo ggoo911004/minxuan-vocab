@@ -1,4 +1,4 @@
-/* 旻軒的英文單字練習室 v1.1.3 - 遊戲主程式 */
+/* 旻軒的英文單字練習室 v1.1.4 - 遊戲主程式 */
 (function () {
   "use strict";
 
@@ -104,6 +104,7 @@
   try { isAdmin = sessionStorage.getItem(KEYS.ADMIN) === "1"; } catch (e) {}
 
   var game = null;
+  var boardTab = "arcade";
   var lastRoundWrongs = [];
   var vocabPage = 1;
   var vocabFiltered = [];
@@ -1035,9 +1036,21 @@
 
     var canSubmit = isTimedStage && completed && total >= 5;
     $("submitScoreBox").classList.toggle("hidden", !canSubmit);
+    var prevBox = $("classicRankPreview");
+    if (prevBox) prevBox.classList.add("hidden");
     var noteEl = $("submitScoreNote");
     if (canSubmit) {
       noteEl.classList.add("hidden");
+      estimateRank(game.score, false).then(function (rk) {
+        if (!prevBox || !game || game.submitted) return;
+        if (rk.rank === 1) {
+          prevBox.textContent = "👑 上傳即登頂「經典打字榜」第 1 名！";
+          prevBox.classList.remove("hidden");
+        } else if (rk.rank <= 10) {
+          prevBox.textContent = "🔥 上傳即衝上「經典打字榜」第 " + rk.rank + " 名！";
+          prevBox.classList.remove("hidden");
+        }
+      });
     } else {
       noteEl.classList.remove("hidden");
       if (!isTimedStage) noteEl.textContent = "💡 「無盡練習」為自由背誦模式；完成 5 題以上的「闖關挑戰」或「每日挑戰」即可上傳排行榜！";
@@ -1070,7 +1083,8 @@
       } else {
         toast(LB.isCloudEnabled() ? "🏆 已同步上傳至雲端排行榜！" : "🏆 已上傳本機排行榜！");
       }
-      // 重設排行榜篩選確保立刻看到剛上傳的成績
+      // 切至經典打字榜並重設篩選確保立刻看到剛上傳的成績
+      setBoardTab("classic");
       $("boardStage").value = "ALL";
       $("boardDiff").value = "ALL";
       showTab("board");
@@ -1216,8 +1230,53 @@
     renderVocab(); renderSetup();
   }
 
-  // ------------------------------------------------------------ 排行榜
+  // ------------------------------------------------------------ 排行榜（雙分頁：街機射擊榜 ｜ 經典打字榜）
+  function inferArcadeMode(e) {
+    if (e.arcadeMode) return e.arcadeMode;
+    var s = String(e.scopeLabel || "");
+    if (s.indexOf("無盡") !== -1) return "endless";
+    return "stage";
+  }
+
+  function inferLoadoutTag(e) {
+    if (e.loadoutTag) return e.loadoutTag;
+    var s = String(e.scopeLabel || "");
+    var cls = s.indexOf("重裝") !== -1 || s.indexOf("泰坦") !== -1 ? "🛡️泰坦"
+      : (s.indexOf("暗影") !== -1 ? "🗡️暗影" : "🟢突擊");
+    var wpn = s.indexOf("MA5") !== -1 ? "🔫MA5" : "⚡蓄力砲";
+    return cls + "・" + wpn;
+  }
+
+  function cleanArcadeScope(e) {
+    var s = String(e.scopeLabel || "");
+    return s.replace(/^🔫\s*射擊(\[[^\]]+\]|\([^)]+\))?\s*/, "").trim() || s;
+  }
+
+  function setBoardTab(tab) {
+    boardTab = tab === "classic" ? "classic" : "arcade";
+    $("boardTabArcade").classList.toggle("is-active", boardTab === "arcade");
+    $("boardTabClassic").classList.toggle("is-active", boardTab === "classic");
+    $("boardArcadeMode").classList.toggle("hidden", boardTab !== "arcade");
+    $("boardStage").classList.toggle("hidden", boardTab !== "classic");
+    if ($("boardHeadScope")) {
+      $("boardHeadScope").textContent = boardTab === "arcade" ? "機體／武器／範圍" : "範圍";
+    }
+  }
+
+  function estimateRank(score, isArcade) {
+    return LB.fetchEntries().then(function (list) {
+      var relevant = list.filter(function (e) {
+        var arc = inferEntryStage(e) === "arcade";
+        return isArcade ? arc : !arc;
+      });
+      var higher = 0;
+      relevant.forEach(function (e) { if ((e.score || 0) > score) higher++; });
+      return { rank: higher + 1, total: relevant.length };
+    }).catch(function () { return { rank: 999, total: 0 }; });
+  }
+
   function renderBoard() {
+    setBoardTab(boardTab);
     var cloud = LB.isCloudEnabled();
     $("boardMode").textContent = cloud ? "（即時同步）" : "（本機）";
     var notice = $("boardCloudNotice");
@@ -1232,23 +1291,56 @@
         notice.classList.remove("is-cloud");
         notice.textContent = "⚠️ 暫時無法連線至雲端排行榜，目前顯示此裝置紀錄" + (isAdmin ? "（" + LB.lastCloudError + "）" : "");
       }
+
+      var myTotal = list.filter(function (e) { return LB.isMyEntry(e); }).length;
+      if ($("btnRenameMyBoard")) $("btnRenameMyBoard").classList.toggle("hidden", myTotal === 0);
+
       var df = $("boardDiff").value;
       var st = $("boardStage").value;
+      var am = $("boardArcadeMode").value;
+      var dedup = !!($("boardTopPerPlayer") && $("boardTopPerPlayer").checked);
+
       var rows = list.filter(function (e) {
+        var entryStage = inferEntryStage(e);
+        var isArc = entryStage === "arcade";
+        if (boardTab === "arcade") {
+          if (!isArc) return false;
+          if (am !== "ALL" && inferArcadeMode(e) !== am) return false;
+        } else {
+          // 經典打字榜（含「全部學制」）完全排除街機射擊！
+          if (isArc) return false;
+          if (st !== "ALL" && entryStage !== st) return false;
+        }
         if (df !== "ALL" && e.difficulty !== df) return false;
-        if (st !== "ALL" && inferEntryStage(e) !== st) return false;
         return true;
       });
+
+      if (dedup) {
+        var seenPlayers = {};
+        rows = rows.filter(function (e) {
+          var key = String(e.playerName || "").trim().toLowerCase();
+          if (seenPlayers[key]) return false;
+          seenPlayers[key] = 1;
+          return true;
+        });
+      }
+
       var html = "";
       rows.slice(0, 100).forEach(function (e, i) {
+        var mine = LB.isMyEntry(e);
         var warn = isAdmin && e.flaggedReason ? ' <span class="warn-tag" title="' + esc(e.flaggedReason) + '">⚠️</span>' : "";
         var rkHtml = e.rankTag
           ? '<span class="lb-rank-tag' + ((e.rankLevel || 0) >= 10 ? " is-chief" : "") + '">' + esc(e.rankTag) + "</span>"
           : "";
-        html += '<tr class="' + (i === 0 ? "rank-1" : "") + '" data-id="' + esc(e.id) + '" data-name="' + esc(e.playerName) + '">' +
-          "<td>" + (i === 0 ? "👑" : i + 1) + "</td><td>" + rkHtml + esc(e.playerName) + warn + "</td><td>" + esc(e.score) + "</td>" +
+        var youHtml = mine ? '<span class="you-tag">YOU</span><button type="button" class="mini-btn self-ren" title="修改我的顯示名稱">✏️</button>' : "";
+        var scopeHtml = boardTab === "arcade"
+          ? '<span class="loadout-tag">' + esc(inferLoadoutTag(e)) + "</span>" + esc(cleanArcadeScope(e))
+          : esc(e.scopeLabel);
+        var trCls = (i === 0 ? "rank-1" : "") + (mine ? " row-mine" : "");
+        html += '<tr class="' + trCls.trim() + '" data-id="' + esc(e.id) + '" data-name="' + esc(e.playerName) + '" data-mine="' + (mine ? "1" : "0") + '">' +
+          "<td>" + (i === 0 ? "👑" : i + 1) + "</td><td>" + rkHtml + esc(e.playerName) + youHtml + warn + "</td><td>" + esc(e.score) + "</td>" +
           "<td>" + esc(e.accuracy) + "%</td><td>" + esc(e.maxCombo) + "</td><td>" + esc(DIFF_NAME[e.difficulty] || e.difficulty) + "</td>" +
-          "<td>" + esc(e.scopeLabel) + "</td><td>" + esc(new Date(e.createdAt).toLocaleDateString()) + "</td>" +
+          "<td>" + scopeHtml + "</td><td>" + esc(new Date(e.createdAt).toLocaleDateString()) + "</td>" +
           (isAdmin ? '<td><button type="button" class="mini-btn adm-del" title="刪除此筆">🗑</button><button type="button" class="mini-btn adm-ren" title="改名">✏️</button><button type="button" class="mini-btn adm-kick" title="踢除並封鎖">🚫</button></td>' : "") + "</tr>";
       });
       $("boardBody").innerHTML = html || '<tr><td colspan="9" class="note">這個篩選條件下還沒有紀錄，快去挑戰上榜吧！</td></tr>';
@@ -1623,15 +1715,47 @@
       toast("🧹 已清空全部 " + n + " 筆錯題！");
     });
 
-    // 排行榜
+    // 排行榜（雙分頁切換、去重、玩家自助改名與管理者功能）
+    $("boardTabArcade").addEventListener("click", function () { setBoardTab("arcade"); renderBoard(); });
+    $("boardTabClassic").addEventListener("click", function () { setBoardTab("classic"); renderBoard(); });
+    $("boardArcadeMode").addEventListener("change", renderBoard);
     $("boardStage").addEventListener("change", renderBoard);
     $("boardDiff").addEventListener("change", renderBoard);
+    $("boardTopPerPlayer").addEventListener("change", renderBoard);
     $("btnRefreshBoard").addEventListener("click", renderBoard);
+    $("btnRenameMyBoard").addEventListener("click", function () {
+      var nn = prompt("輸入新的玩家名稱（將同步更新你在此裝置上傳的所有排行榜紀錄）：", prefs.playerName || "");
+      if (nn == null) return;
+      var rk = getRankInfo().current;
+      LB.renameAllMyEntries(nn, { rankTag: getRankTag(), rankLevel: rk.level }).then(function (res) {
+        prefs.playerName = res.name;
+        savePrefs();
+        toast("✅ 已將 " + res.count + " 筆紀錄名稱更新為「" + res.name + "」！");
+        renderBoard();
+      }).catch(function (err) {
+        toast(err && err.message ? err.message : "改名失敗", true);
+      });
+    });
     $("boardBody").addEventListener("click", function (e) {
-      if (!isAdmin) return;
       var tr = e.target.closest("tr[data-id]");
       if (!tr) return;
       var id = tr.dataset.id, name = tr.dataset.name;
+      // 玩家修改自己上傳的紀錄名稱
+      if (e.target.classList.contains("self-ren") && tr.dataset.mine === "1") {
+        var sn = prompt("修改這筆紀錄的玩家名稱：", name);
+        if (sn == null) return;
+        var rk = getRankInfo().current;
+        LB.renameMyEntry(id, sn, { rankTag: getRankTag(), rankLevel: rk.level }).then(function (res) {
+          prefs.playerName = res.name;
+          savePrefs();
+          toast("✅ 紀錄名稱已更新為「" + res.name + "」！");
+          renderBoard();
+        }).catch(function (err) {
+          toast(err && err.message ? err.message : "改名失敗", true);
+        });
+        return;
+      }
+      if (!isAdmin) return;
       if (e.target.classList.contains("adm-del")) {
         LB.deleteEntry(id).then(function () { toast("已刪除該筆紀錄"); renderBoard(); });
       } else if (e.target.classList.contains("adm-ren")) {
@@ -1872,6 +1996,8 @@
     renderStats: renderStats,
     renderSetup: renderSetup,
     renderBoard: renderBoard,
+    setBoardTab: setBoardTab,
+    estimateRank: estimateRank,
     showTab: showTab,
     toast: toast,
     esc: esc,

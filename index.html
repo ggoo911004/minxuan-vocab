@@ -1,14 +1,18 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>旻軒的英文單字練習室 v1.1.3</title>
+  <title>旻軒的英文單字練習室 v1.1.4</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.1.3" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=1.1.4" />
 </head>
+
 <body>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
 
@@ -23,7 +27,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.3</button>
+        <button type="button" class="ver-badge" id="btnVersion" title="查看版本與更新紀錄">v1.1.4</button>
         <button type="button" class="btn btn-admin hidden" id="btnAdminBadge" title="管理者面板"></button>
         <button type="button" class="btn btn-icon" id="btnMute" title="音效開關" aria-label="音效開關">🔊</button>
       </div>
@@ -38,7 +42,8 @@
 
     <section class="stats-strip" aria-label="學習統計">
       <div class="stat"><span class="stat-label">最高分</span><strong class="stat-value" id="statBest">0</strong></div>
-      <button type="button" class="stat stat-clickable" id="btnStatWrongBook" title="點擊查看與管理錯題本"><span class="stat-label">錯題本 ▸</span><strong class="stat-value" id="statWrongBook">0</strong></button>
+      <button type="button" class="stat stat-clickable" id="btnStatWrongBook" title="點擊查看與管理錯題本"><span
+          class="stat-label">錯題本 ▸</span><strong class="stat-value" id="statWrongBook">0</strong></button>
       <div class="stat"><span class="stat-label">累計答對</span><strong class="stat-value" id="statCorrect">0</strong></div>
       <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="statAccuracy">—</strong></div>
     </section>
@@ -55,7 +60,9 @@
           <span class="rank-link">解鎖藍圖 ▸</span>
         </div>
       </div>
-      <div class="rank-track"><div class="rank-track-fill" id="rankBarFill"></div></div>
+      <div class="rank-track">
+        <div class="rank-track-fill" id="rankBarFill"></div>
+      </div>
     </button>
 
     <!-- ================= 街機射擊（預設主模式） ================= -->
@@ -64,7 +71,9 @@
       <section id="arcScreenSetup" class="panel">
         <div class="arc-hero-banner">
           <div class="arc-hero-title">⚡ HALO // CYBER SPARTAN 賽博斯巴達射擊</div>
-          <p class="arc-hero-sub">星環夜空奔跑蓄力 → <strong>Enter</strong> 開火！戰鬥單鍵技能：<strong>1</strong> 雷達/全字破譯、<strong>2</strong> 滑鏟閃避、<strong>3 / Tab</strong> EMP 脈衝、<strong>4</strong> 朗讀。答對累積 XP 晉升軍階，逐步解鎖強力機體與武裝！</p>
+          <p class="arc-hero-sub">星環夜空奔跑蓄力 → <strong>Enter</strong> 開火！戰鬥單鍵技能：<strong>1</strong>
+            雷達/全字破譯、<strong>2</strong> 滑鏟閃避、<strong>3 / Tab</strong> EMP 脈衝、<strong>4</strong> 朗讀。答對累積 XP
+            晉升軍階，逐步解鎖強力機體與武裝！</p>
         </div>
 
         <h2 class="panel-title">1. 選擇斯巴達機體</h2>
@@ -120,7 +129,8 @@
 
         <h2 class="panel-title">3. 選擇戰鬥模式與速度</h2>
         <div class="seg-row">
-          <button type="button" class="seg-btn is-active" id="arcModeStage" data-arcmode="stage">🎯 關卡闖關（打倒魔王過關）</button>
+          <button type="button" class="seg-btn is-active" id="arcModeStage" data-arcmode="stage">🎯
+            關卡闖關（打倒魔王過關）</button>
           <button type="button" class="seg-btn" id="arcModeEndless" data-arcmode="endless">♾️ 無盡生存（波次衝高分）</button>
         </div>
         <div class="field-row" id="arcStageSizeRow">
@@ -179,7 +189,9 @@
             <div class="adv-block">
               <label class="adv-label" for="arcSavedListSelect">快速套用已存自訂清單</label>
               <div class="btn-row">
-                <select id="arcSavedListSelect" class="input"><option value="">（選擇已存清單）</option></select>
+                <select id="arcSavedListSelect" class="input">
+                  <option value="">（選擇已存清單）</option>
+                </select>
                 <button type="button" class="btn btn-secondary btn-sm" id="btnArcApplyList">套用並切為勾選來源</button>
               </div>
             </div>
@@ -268,16 +280,21 @@
             </div>
           </div>
           <form id="arcForm" autocomplete="off">
-            <input type="text" id="arcInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字蓄力，按 Enter 開火！" />
+            <input type="text" id="arcInput" class="answer-input" spellcheck="false" autocapitalize="off"
+              autocomplete="off" autocorrect="off" placeholder="直接打字蓄力，按 Enter 開火！" />
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btnArcFire">🔫 開火 <kbd>Enter</kbd></button>
-              <button type="button" class="btn btn-secondary" id="btnArcHint" title="按第 1 下揭開 1 字母（不斷連擊）；再按第 2 下啟動全字破譯投影（斷連擊保命）">💡 雷達 <kbd>1</kbd></button>
-              <button type="button" class="btn btn-dodge" id="btnArcDodge" title="噴射滑鏟閃過敵人不扣血（快捷鍵 2 或 Alt+N）">🌀 閃避 ×2 <kbd>2</kbd></button>
-              <button type="button" class="btn btn-emp" id="btnArcEmp" disabled title="集滿可發動：凍結敵人 6 秒並揭開 2 字母（快捷鍵 3、Tab 或 Alt+Q）">
+              <button type="button" class="btn btn-secondary" id="btnArcHint"
+                title="按第 1 下揭開 1 字母（不斷連擊）；再按第 2 下啟動全字破譯投影（斷連擊保命）">💡 雷達 <kbd>1</kbd></button>
+              <button type="button" class="btn btn-dodge" id="btnArcDodge" title="噴射滑鏟閃過敵人不扣血（快捷鍵 2 或 Alt+N）">🌀 閃避 ×2
+                <kbd>2</kbd></button>
+              <button type="button" class="btn btn-emp" id="btnArcEmp" disabled
+                title="集滿可發動：凍結敵人 6 秒並揭開 2 字母（快捷鍵 3、Tab 或 Alt+Q）">
                 <span class="emp-bar-fill" id="arcEmpFill"></span>
                 <span class="emp-bar-label" id="arcEmpText">⚡ EMP 0% <kbd>3</kbd></span>
               </button>
-              <button type="button" class="btn btn-secondary" id="btnArcSpeak" title="朗讀單字（快捷鍵 4 或 Alt+S）">🔊 朗讀 <kbd>4</kbd></button>
+              <button type="button" class="btn btn-secondary" id="btnArcSpeak" title="朗讀單字（快捷鍵 4 或 Alt+S）">🔊 朗讀
+                <kbd>4</kbd></button>
             </div>
           </form>
           <div class="feedback hidden" id="arcFeedback" aria-live="polite">
@@ -292,12 +309,17 @@
         <h2 class="result-title" id="arcResultTitle">MISSION CLEAR!</h2>
         <div class="stars" id="arcResultStars"></div>
         <div class="result-grid">
-          <div class="stat"><span class="stat-label">總分</span><strong class="stat-value" id="arcResultScore">0</strong></div>
-          <div class="stat"><span class="stat-label">擊破 / 魔王</span><strong class="stat-value" id="arcResultKills">0 / 0</strong></div>
-          <div class="stat"><span class="stat-label">命中率</span><strong class="stat-value" id="arcResultAcc">0%</strong></div>
-          <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value" id="arcResultCombo">0</strong></div>
+          <div class="stat"><span class="stat-label">總分</span><strong class="stat-value" id="arcResultScore">0</strong>
+          </div>
+          <div class="stat"><span class="stat-label">擊破 / 魔王</span><strong class="stat-value" id="arcResultKills">0 /
+              0</strong></div>
+          <div class="stat"><span class="stat-label">命中率</span><strong class="stat-value" id="arcResultAcc">0%</strong>
+          </div>
+          <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value"
+              id="arcResultCombo">0</strong></div>
         </div>
         <div class="result-medals hidden" id="arcResultMedals"></div>
+        <div class="rank-preview-banner hidden" id="arcRankPreview"></div>
         <div class="result-wrong" id="arcResultWrongList"></div>
         <div class="submit-score" id="arcSubmitScoreBox">
           <label for="arcResultName">玩家名稱</label>
@@ -424,7 +446,9 @@
           <div class="hud-item"><span>COMBO</span><strong id="hudCombo">0</strong></div>
           <div class="hud-item hud-progress">
             <span id="hudProgressText">第 1 / 10 題</span>
-            <div class="bar"><div class="bar-fill" id="hudProgressFill"></div></div>
+            <div class="bar">
+              <div class="bar-fill" id="hudProgressFill"></div>
+            </div>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="btnSpeedToggle" title="切換朗讀語速">0.9x</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnQuit">結束</button>
@@ -448,7 +472,8 @@
             </div>
           </div>
           <form id="answerForm" autocomplete="off">
-            <input type="text" id="answerInput" class="answer-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="直接打字作答（或按 / 聚焦），Enter 送出" />
+            <input type="text" id="answerInput" class="answer-input" spellcheck="false" autocapitalize="off"
+              autocomplete="off" autocorrect="off" placeholder="直接打字作答（或按 / 聚焦），Enter 送出" />
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btnSubmit">送出 <kbd>Enter</kbd></button>
               <button type="button" class="btn btn-secondary" id="btnHint">💡 提示 <kbd>Alt+H</kbd></button>
@@ -468,11 +493,16 @@
       <section id="screenResult" class="panel hidden">
         <h2 class="result-title" id="resultTitle">STAGE CLEAR!</h2>
         <div class="stars" id="resultStars"></div>
+        <div class="rank-preview-banner hidden" id="classicRankPreview"></div>
         <div class="result-grid">
-          <div class="stat"><span class="stat-label">分數</span><strong class="stat-value" id="resultScore">0</strong></div>
-          <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="resultAcc">0%</strong></div>
-          <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value" id="resultCombo">0</strong></div>
-          <div class="stat"><span class="stat-label">答對 / 題數</span><strong class="stat-value" id="resultCount">0/0</strong></div>
+          <div class="stat"><span class="stat-label">分數</span><strong class="stat-value" id="resultScore">0</strong>
+          </div>
+          <div class="stat"><span class="stat-label">正確率</span><strong class="stat-value" id="resultAcc">0%</strong>
+          </div>
+          <div class="stat"><span class="stat-label">最高連擊</span><strong class="stat-value" id="resultCombo">0</strong>
+          </div>
+          <div class="stat"><span class="stat-label">答對 / 題數</span><strong class="stat-value"
+              id="resultCount">0/0</strong></div>
         </div>
         <div class="result-wrong" id="resultWrongList"></div>
         <div class="submit-score" id="submitScoreBox">
@@ -495,9 +525,15 @@
         <h2 class="panel-title">字彙庫</h2>
         <div class="filters">
           <input type="search" id="vocabSearch" class="input" placeholder="搜尋單字或中文…" />
-          <select id="vocabLevel" class="input"><option value="ALL">全部分級</option></select>
-          <select id="vocabTopic" class="input"><option value="ALL">全部主題</option></select>
-          <select id="vocabPos" class="input"><option value="ALL">全部詞性</option></select>
+          <select id="vocabLevel" class="input">
+            <option value="ALL">全部分級</option>
+          </select>
+          <select id="vocabTopic" class="input">
+            <option value="ALL">全部主題</option>
+          </select>
+          <select id="vocabPos" class="input">
+            <option value="ALL">全部詞性</option>
+          </select>
           <select id="vocabStatus" class="input">
             <option value="ALL">全部狀態</option>
             <option value="PICKED">已勾選</option>
@@ -515,7 +551,9 @@
         <div class="list-bar">
           <input type="text" id="listName" class="input input-sm" placeholder="清單名稱，例如：高一第一次段考" maxlength="30" />
           <button type="button" class="btn btn-secondary btn-sm" id="btnSaveList">儲存為清單</button>
-          <select id="savedListSelect" class="input input-sm"><option value="">（選擇已存清單）</option></select>
+          <select id="savedListSelect" class="input input-sm">
+            <option value="">（選擇已存清單）</option>
+          </select>
           <button type="button" class="btn btn-secondary btn-sm" id="btnLoadList">載入</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnDeleteList">刪除清單</button>
         </div>
@@ -527,7 +565,18 @@
         </div>
         <div class="table-wrap">
           <table class="vocab-table">
-            <thead><tr><th></th><th>單字</th><th>詞性</th><th>中文</th><th>分級</th><th>主題</th><th>紀錄</th><th></th></tr></thead>
+            <thead>
+              <tr>
+                <th></th>
+                <th>單字</th>
+                <th>詞性</th>
+                <th>中文</th>
+                <th>分級</th>
+                <th>主題</th>
+                <th>紀錄</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody id="vocabBody"></tbody>
           </table>
         </div>
@@ -556,7 +605,8 @@
             <option value="merge">匯入：合併</option>
             <option value="replace">匯入：取代全部自建</option>
           </select>
-          <label class="btn btn-secondary btn-sm file-btn">選擇 CSV 匯入<input type="file" id="csvFile" accept=".csv,text/csv" class="hidden" /></label>
+          <label class="btn btn-secondary btn-sm file-btn">選擇 CSV 匯入<input type="file" id="csvFile"
+              accept=".csv,text/csv" class="hidden" /></label>
         </div>
         <div class="btn-row">
           <button type="button" class="btn btn-ghost btn-sm" id="btnResetStats">重置全部答題紀錄</button>
@@ -569,10 +619,18 @@
       <section class="panel">
         <h2 class="panel-title">🏆 排行榜 <span class="note" id="boardMode"></span></h2>
         <p class="cloud-notice" id="boardCloudNotice"></p>
-        <div class="filters">
-          <select id="boardStage" class="input">
-            <option value="ALL">全部學制／模式</option>
-            <option value="arcade">🔫 街機射擊</option>
+        <div class="seg-row board-tabs">
+          <button type="button" class="seg-btn is-active" id="boardTabArcade" data-btab="arcade">🔫 街機射擊榜</button>
+          <button type="button" class="seg-btn" id="boardTabClassic" data-btab="classic">📝 經典打字榜（含全部學制）</button>
+        </div>
+        <div class="filters board-filters">
+          <select id="boardArcadeMode" class="input">
+            <option value="ALL">全部戰鬥模式</option>
+            <option value="stage">🎯 關卡闖關</option>
+            <option value="endless">♾️ 無盡生存</option>
+          </select>
+          <select id="boardStage" class="input hidden">
+            <option value="ALL">全部學制（經典打字）</option>
             <option value="daily">📅 每日挑戰</option>
             <option value="jh">國中會考</option>
             <option value="hs">高中學測</option>
@@ -586,18 +644,34 @@
             <option value="medium">中等</option>
             <option value="hard">困難</option>
           </select>
+          <label class="check board-dedup-check"><input type="checkbox" id="boardTopPerPlayer" /> 只看每人最高分</label>
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="btnRenameMyBoard"
+            title="一鍵把你在此裝置上傳的所有紀錄改為新名字">✏️ 更新我的名字</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshBoard">重新整理</button>
         </div>
         <div class="table-wrap">
           <table class="vocab-table">
-            <thead><tr><th>#</th><th>玩家</th><th>分數</th><th>正確率</th><th>連擊</th><th>難度</th><th>範圍</th><th>日期</th><th class="admin-col hidden"></th></tr></thead>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>玩家</th>
+                <th>分數</th>
+                <th>正確率</th>
+                <th>連擊</th>
+                <th>難度</th>
+                <th id="boardHeadScope">機體／範圍</th>
+                <th>日期</th>
+                <th class="admin-col hidden"></th>
+              </tr>
+            </thead>
             <tbody id="boardBody"></tbody>
           </table>
         </div>
       </section>
     </main>
 
-    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.3 ・ 直接打字聚焦 ・ Enter 開火 ・ 1 雷達/破譯 ・ 2 滑鏟閃避 ・ 3/Tab 發動 EMP ・ 4 朗讀</footer>
+    <footer class="foot" id="appFooter">旻軒的英文單字練習室 v1.1.4 ・ 直接打字聚焦 ・ Enter 開火 ・ 1 雷達/破譯 ・ 2 滑鏟閃避 ・ 3/Tab 發動 EMP ・ 4 朗讀
+    </footer>
   </div>
 
   <!-- 斯巴達 10 階軍階與解鎖藍圖 -->
@@ -623,11 +697,21 @@
         <input type="search" id="previewSearch" class="input" placeholder="在目前範圍內搜尋英文或中文…" />
         <button type="button" class="btn btn-secondary btn-sm" id="btnPreviewSelectPage">勾選本頁</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnPreviewClear">清除全部勾選</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btnPreviewFightPicked">🔫 只用已勾選單字出擊 (<span id="previewPickedCount">0</span>)</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnPreviewFightPicked">🔫 只用已勾選單字出擊 (<span
+            id="previewPickedCount">0</span>)</button>
       </div>
       <div class="table-wrap preview-table-wrap">
         <table class="vocab-table">
-          <thead><tr><th>選</th><th>單字</th><th>詞性</th><th>中文</th><th>分級</th><th>發音</th></tr></thead>
+          <thead>
+            <tr>
+              <th>選</th>
+              <th>單字</th>
+              <th>詞性</th>
+              <th>中文</th>
+              <th>分級</th>
+              <th>發音</th>
+            </tr>
+          </thead>
           <tbody id="previewBody"></tbody>
         </table>
       </div>
@@ -674,20 +758,26 @@
       <div class="admin-grid">
         <div class="adm-block">
           <h3>管理者名稱</h3>
-          <div class="btn-row"><input type="text" id="adminNameInput" class="input input-sm" maxlength="16" /><button type="button" class="btn btn-secondary btn-sm" id="btnSaveAdminName">儲存</button></div>
+          <div class="btn-row"><input type="text" id="adminNameInput" class="input input-sm" maxlength="16" /><button
+              type="button" class="btn btn-secondary btn-sm" id="btnSaveAdminName">儲存</button></div>
         </div>
         <div class="adm-block">
           <h3>金鑰</h3>
-          <div class="btn-row"><input type="text" id="newKeyInput" class="input input-sm" placeholder="新金鑰（至少 4 字）" /><button type="button" class="btn btn-secondary btn-sm" id="btnChangeKey">更改</button><button type="button" class="btn btn-ghost btn-sm" id="btnResetKey">還原預設</button></div>
+          <div class="btn-row"><input type="text" id="newKeyInput" class="input input-sm"
+              placeholder="新金鑰（至少 4 字）" /><button type="button" class="btn btn-secondary btn-sm"
+              id="btnChangeKey">更改</button><button type="button" class="btn btn-ghost btn-sm"
+              id="btnResetKey">還原預設</button></div>
         </div>
         <div class="adm-block">
           <h3>封鎖名稱</h3>
-          <div class="btn-row"><input type="text" id="banNameInput" class="input input-sm" placeholder="完整名稱" /><button type="button" class="btn btn-secondary btn-sm" id="btnAddBanName">新增</button></div>
+          <div class="btn-row"><input type="text" id="banNameInput" class="input input-sm" placeholder="完整名稱" /><button
+              type="button" class="btn btn-secondary btn-sm" id="btnAddBanName">新增</button></div>
           <div class="chip-row" id="banNameList"></div>
         </div>
         <div class="adm-block">
           <h3>禁用字詞（名稱包含即拒絕）</h3>
-          <div class="btn-row"><input type="text" id="banKwInput" class="input input-sm" placeholder="關鍵字" /><button type="button" class="btn btn-secondary btn-sm" id="btnAddBanKw">新增</button></div>
+          <div class="btn-row"><input type="text" id="banKwInput" class="input input-sm" placeholder="關鍵字" /><button
+              type="button" class="btn btn-secondary btn-sm" id="btnAddBanKw">新增</button></div>
           <div class="chip-row" id="banKwList"></div>
         </div>
         <div class="adm-block">
@@ -697,7 +787,8 @@
             <option value="firebase">Firebase Realtime Database（推薦）</option>
             <option value="gas">Google Apps Script</option>
           </select>
-          <input type="text" id="cloudUrl" class="input input-sm" placeholder="Firebase 網址（https://xxx.firebasedatabase.app）" />
+          <input type="text" id="cloudUrl" class="input input-sm"
+            placeholder="Firebase 網址（https://xxx.firebasedatabase.app）" />
           <input type="text" id="cloudKey" class="input input-sm" placeholder="API key / auth（一般留空）" />
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="btnSaveCloud">儲存設定</button>
@@ -722,7 +813,8 @@
           <h3>排行榜資料</h3>
           <div class="btn-row">
             <button type="button" class="btn btn-secondary btn-sm" id="btnExportBoard">匯出 JSON</button>
-            <label class="btn btn-secondary btn-sm file-btn">匯入 JSON<input type="file" id="importBoardFile" accept=".json,application/json" class="hidden" /></label>
+            <label class="btn btn-secondary btn-sm file-btn">匯入 JSON<input type="file" id="importBoardFile"
+                accept=".json,application/json" class="hidden" /></label>
             <button type="button" class="btn btn-danger btn-sm" id="btnClearBoard">清空排行榜</button>
           </div>
         </div>
@@ -733,7 +825,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script defer src="config.js?v=1.1.3"></script>
+  <script defer src="config.js?v=1.1.4"></script>
   <script defer src="data/levels.js"></script>
   <script defer src="data/jh1.js"></script>
   <script defer src="data/jh2.js"></script>
@@ -746,9 +838,10 @@
   <script defer src="data/toeic3.js"></script>
   <script defer src="data/semi.js"></script>
   <script defer src="data/synonyms.js"></script>
-  <script defer src="audio.js?v=1.1.3"></script>
-  <script defer src="leaderboard.js?v=1.1.3"></script>
-  <script defer src="app.js?v=1.1.3"></script>
-  <script defer src="arcade.js?v=1.1.3"></script>
+  <script defer src="audio.js?v=1.1.4"></script>
+  <script defer src="leaderboard.js?v=1.1.4"></script>
+  <script defer src="app.js?v=1.1.4"></script>
+  <script defer src="arcade.js?v=1.1.4"></script>
 </body>
+
 </html>
